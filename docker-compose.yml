@@ -9,6 +9,7 @@ services:
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
       - ./mosquitto/config/passwd:/mosquitto/config/passwd
+      - ./mosquitto/client-ca.crt:/mosquitto/config/client-ca.crt:ro
       - mosquitto-data:/mosquitto/data
       - mosquitto-log:/mosquitto/log
       - /etc/letsencrypt/live/dansu1.ru/fullchain.pem:/mosquitto/certs/fullchain.pem
@@ -16,6 +17,7 @@ services:
     ports:
       - "0.0.0.0:1883:1883"
       - "0.0.0.0:8883:8883"
+      - "0.0.0.0:8884:8884"
     labels:
       com.centurylinklabs.watchtower.enable: "${WATCHTOWER_LABEL}"
     logging:
