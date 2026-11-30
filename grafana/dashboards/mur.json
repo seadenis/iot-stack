@@ -3490,7 +3490,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "alias": "Packet loss",
-                        "query": "SELECT max(\"value_f\")\nFROM \"mqtt_data\"\nWHERE\n  $timeFilter\n  AND \"client\" = 'wb_AMTXYWW3'\n  AND \"channel\" = 'wan_probe_primary/Packet_loss_pct'\nGROUP BY time($__interval)\nfill(previous)",
+                        "query": "SELECT max(\"value_f\")\nFROM \"mqtt_data\"\nWHERE\n  $timeFilter\n  AND \"client\" = 'wb_AMTXYWW3'\n  AND \"channel\" = 'wan_probe_primary/Packet_loss_pct'\nGROUP BY time($__interval)\nfill(null)",
                         "rawQuery": true,
                         "resultFormat": "time_series"
                       },
