@@ -4603,7 +4603,7 @@
               "transformations": []
             }
           },
-          "description": "ICMP-задержка до публичных DNS и интернет-сервисов через аплинк МТС",
+          "description": "",
           "id": 29,
           "links": [],
           "title": "ICMP RTT via МТС GPON, мс",
@@ -5106,7 +5106,7 @@
               "transformations": []
             }
           },
-          "description": "Джиттер и доля потерянных ICMP-пакетов при проверке публичных DNS через МТС.",
+          "description": "",
           "id": 30,
           "links": [],
           "title": "Качество канала МТС",
@@ -5292,6 +5292,112 @@
                   "mode": "multi",
                   "sort": "none"
                 }
+              }
+            },
+            "version": "13.0.9"
+          }
+        }
+      },
+      "panel-31": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "ff0df601o8w00b"
+                      },
+                      "group": "influxdb",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "alias": "ICMP RTT",
+                        "query": "SELECT last(\"value_f\") FROM \"mqtt_data\"\nWHERE $timeFilter\n  AND time \u003e now() - 3m\n  AND \"client\" = 'wb_AMTXYWW3'\n  AND \"channel\" = 'pi/RTT_Home_MTS'",
+                        "rawQuery": true,
+                        "resultFormat": "time_series"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "",
+          "id": 31,
+          "links": [],
+          "title": "МТС",
+          "transparent": true,
+          "vizConfig": {
+            "group": "stat",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "thresholds"
+                  },
+                  "decimals": 1,
+                  "displayName": "ICMP RTT",
+                  "fieldMinMax": false,
+                  "mappings": [
+                    {
+                      "options": {
+                        "-1": {
+                          "color": "red",
+                          "index": 0,
+                          "text": "Нет ответа"
+                        }
+                      },
+                      "type": "value"
+                    }
+                  ],
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "yellow",
+                        "value": 30
+                      },
+                      {
+                        "color": "orange",
+                        "value": 100
+                      }
+                    ]
+                  },
+                  "unit": "ms"
+                },
+                "overrides": []
+              },
+              "options": {
+                "colorMode": "value",
+                "graphMode": "area",
+                "justifyMode": "auto",
+                "orientation": "auto",
+                "percentChangeColorMode": "standard",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "showPercentChange": false,
+                "text": {},
+                "textMode": "value",
+                "wideLayout": true
               }
             },
             "version": "13.0.9"
@@ -7245,112 +7351,6 @@
             "version": "13.0.9"
           }
         }
-      },
-      "panel-31": {
-        "kind": "Panel",
-        "spec": {
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "ff0df601o8w00b"
-                      },
-                      "group": "influxdb",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "alias": "ICMP RTT",
-                        "query": "SELECT last(\"value_f\") FROM \"mqtt_data\"\nWHERE $timeFilter\n  AND time > now() - 3m\n  AND \"client\" = 'wb_AMTXYWW3'\n  AND \"channel\" = 'pi/RTT_Home_MTS'",
-                        "rawQuery": true,
-                        "resultFormat": "time_series"
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "A"
-                  }
-                }
-              ],
-              "queryOptions": {},
-              "transformations": []
-            }
-          },
-          "description": "Доступность внешнего IPv4 МТС по ICMP с VPS dansu1.ru. Задержка в миллисекундах, срок актуальности — 3 минуты.",
-          "id": 31,
-          "links": [],
-          "title": "МТС",
-          "transparent": true,
-          "vizConfig": {
-            "group": "stat",
-            "kind": "VizConfig",
-            "spec": {
-              "fieldConfig": {
-                "defaults": {
-                  "color": {
-                    "mode": "thresholds"
-                  },
-                  "decimals": 1,
-                  "displayName": "ICMP RTT",
-                  "fieldMinMax": false,
-                  "mappings": [
-                    {
-                      "options": {
-                        "-1": {
-                          "color": "red",
-                          "index": 0,
-                          "text": "Нет ответа"
-                        }
-                      },
-                      "type": "value"
-                    }
-                  ],
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "color": "green",
-                        "value": 0
-                      },
-                      {
-                        "color": "yellow",
-                        "value": 30
-                      },
-                      {
-                        "color": "orange",
-                        "value": 100
-                      }
-                    ]
-                  },
-                  "unit": "ms"
-                },
-                "overrides": []
-              },
-              "options": {
-                "colorMode": "value",
-                "graphMode": "none",
-                "justifyMode": "auto",
-                "orientation": "auto",
-                "percentChangeColorMode": "standard",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showPercentChange": false,
-                "text": {},
-                "textMode": "value",
-                "wideLayout": true
-              }
-            },
-            "version": "13.0.9"
-          }
-        }
       }
     },
     "layout": {
@@ -7404,7 +7404,7 @@
                 "name": "panel-26"
               },
               "height": 8,
-              "width": 2,
+              "width": 3,
               "x": 9,
               "y": 0
             }
@@ -7418,7 +7418,7 @@
               },
               "height": 8,
               "width": 3,
-              "x": 11,
+              "x": 12,
               "y": 0
             }
           },
@@ -7430,8 +7430,8 @@
                 "name": "panel-23"
               },
               "height": 8,
-              "width": 2,
-              "x": 14,
+              "width": 3,
+              "x": 15,
               "y": 0
             }
           },
@@ -7444,7 +7444,7 @@
               },
               "height": 8,
               "width": 3,
-              "x": 16,
+              "x": 18,
               "y": 0
             }
           },
@@ -7455,9 +7455,9 @@
                 "kind": "ElementReference",
                 "name": "panel-16"
               },
-              "height": 8,
+              "height": 4,
               "width": 3,
-              "x": 19,
+              "x": 21,
               "y": 0
             }
           },
@@ -7468,10 +7468,10 @@
                 "kind": "ElementReference",
                 "name": "panel-31"
               },
-              "height": 8,
-              "width": 2,
-              "x": 22,
-              "y": 0
+              "height": 4,
+              "width": 3,
+              "x": 21,
+              "y": 4
             }
           },
           {
