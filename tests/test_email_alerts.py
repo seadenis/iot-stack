@@ -128,6 +128,17 @@ class Ticks(unittest.TestCase):
                 self.assertIn(f".mqtt('dansu/alerts/monitoring/{name}')", t)
                 self.assertIn(".brokerName('home-alerts')", t)
 
+    def test_email_body_is_readable_not_json(self):
+        # Without .details() Kapacitor mails the whole alert as JSON (seen 02.12.2026).
+        for name in EMAIL_TASKS:
+            with self.subTest(task=name):
+                m = re.search(r"\.details\('(.*?)'\)\n", tick(name), re.S)
+                self.assertTrue(m, 'no .details()')
+                body = m[1]
+                for part in ('{{ .Message }}', '{{ .Level }}', '{{ .TaskName }}', '<br>', 'UTC'):
+                    self.assertIn(part, body)
+                self.assertRegex(body, r'\{\{ \.Time\.UTC\.Format "[^"]+" \}\}')
+
     def test_messages_are_russian_and_say_restored(self):
         for name in NEW_TASKS:
             with self.subTest(task=name):
