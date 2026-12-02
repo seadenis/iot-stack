@@ -3075,7 +3075,7 @@
                       "group": "influxdb",
                       "kind": "DataQuery",
                       "spec": {
-                        "alias": "Мир Митино Телеком",
+                        "alias": "ММТ",
                         "query": "SELECT mean(\"value_f\") FROM \"mqtt_data\"\nWHERE $timeFilter\n  AND \"client\" = 'wb_AMTXYWW3'\n  AND \"channel\" = 'pi/RTT_Home'\n  AND \"value_f\" \u003e 0 AND \"value_f\" \u003c 10000\nGROUP BY time($__interval)\nfill(null)",
                         "rawQuery": true,
                         "resultFormat": "time_series"
@@ -3116,7 +3116,7 @@
           "description": "",
           "id": 25,
           "links": [],
-          "title": "Доступность \"белого\" IP Мир Митино Телеком из Интернета, мс",
+          "title": "Доступность \"белого\" IP из Интернета, мс",
           "transparent": true,
           "vizConfig": {
             "group": "timeseries",
@@ -3201,7 +3201,22 @@
                       {
                         "id": "color",
                         "value": {
-                          "fixedColor": "light-blue",
+                          "fixedColor": "semi-dark-red",
+                          "mode": "fixed"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "ММТ"
+                    },
+                    "properties": [
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "semi-dark-green",
                           "mode": "fixed"
                         }
                       }
@@ -3218,7 +3233,7 @@
                   "calcs": [],
                   "displayMode": "list",
                   "placement": "bottom",
-                  "showLegend": false
+                  "showLegend": true
                 },
                 "tooltip": {
                   "hideZeros": false,
