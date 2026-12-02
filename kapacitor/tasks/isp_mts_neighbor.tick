@@ -1,0 +1,23 @@
+dbrp "mqtt_data"."autogen"
+
+var isp_mts_neighbor =
+    batch
+        |query('''
+            SELECT max("value_f") AS "max_rtt", count("value_f") AS "n"
+            FROM "mqtt_data"."autogen"."mqtt_data"
+            WHERE "channel" = 'pi/RTT_Home_MTS'
+        ''')
+            .period(5m)
+            .every(1m)
+
+isp_mts_neighbor
+    |alert()
+        .id('dansu_isp_mts_neighbor')
+        .message('{{ if eq .Level "OK" }}OK — МТС (линия через соседа) снова отвечает на ping{{ else }}CRITICAL — МТС (линия через соседа) не отвечает 5 минут: у соседа пропало питание или авария МТС{{ end }}')
+        .crit(lambda: "max_rtt" < 0.0 AND "n" >= 3)
+        .stateChangesOnly()
+        .log('/var/lib/kapacitor/dansu_isp_mts_neighbor-alert.log')
+        .mqtt('dansu/alerts/monitoring/isp_mts_neighbor')
+            .brokerName('home-alerts')
+            .qos(1)
+        .email()

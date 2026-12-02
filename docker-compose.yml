@@ -133,6 +133,7 @@ services:
     secrets:
       - kapacitor_influx_password
       - kapacitor_mqtt_password
+      - kapacitor_smtp_password
 
     environment:
       - TZ=Europe/Moscow
@@ -255,6 +256,9 @@ secrets:
 
   kapacitor_mqtt_password:
     file: ./secrets/kapacitor_mqtt_password
+
+  kapacitor_smtp_password:
+    file: ./secrets/kapacitor_smtp_password
 
   mqtt2influx_username:
     file: ./secrets/mqtt2influx_username

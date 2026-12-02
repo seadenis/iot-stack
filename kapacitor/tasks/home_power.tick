@@ -1,0 +1,23 @@
+dbrp "mqtt_data"."autogen"
+
+var home_power =
+    batch
+        |query('''
+            SELECT last("value_f") AS "power"
+            FROM "mqtt_data"."autogen"."mqtt_data"
+            WHERE "channel" = 'wb-gpio/EXT1_IN11'
+        ''')
+            .period(7d)
+            .every(1m)
+
+home_power
+    |alert()
+        .id('dansu_home_power')
+        .message('{{ if eq .Level "OK" }}OK — питание дома восстановлено{{ else }}CRITICAL — дома пропало внешнее питание, работа от ИБП{{ end }}')
+        .crit(lambda: "power" < 0.5)
+        .stateChangesOnly()
+        .log('/var/lib/kapacitor/dansu_home_power-alert.log')
+        .mqtt('dansu/alerts/monitoring/home_power')
+            .brokerName('home-alerts')
+            .qos(1)
+        .email()
