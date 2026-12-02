@@ -5317,7 +5317,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "alias": "ICMP RTT",
-                        "query": "SELECT last(\"value_f\") FROM \"mqtt_data\"\nWHERE $timeFilter\n  AND time \u003e now() - 3m\n  AND \"client\" = 'wb_AMTXYWW3'\n  AND \"channel\" = 'pi/RTT_Home_MTS'",
+                        "query": "SELECT last(\"value_f\") FROM \"mqtt_data\"\nWHERE $timeFilter\n  AND \"client\" = 'wb_AMTXYWW3'\n  AND \"channel\" = 'pi/RTT_Home_MTS'\nGROUP BY time($__interval)\nfill(none)",
                         "rawQuery": true,
                         "resultFormat": "time_series"
                       },
