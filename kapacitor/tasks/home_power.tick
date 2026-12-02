@@ -19,6 +19,7 @@ home_power
         .id('dansu_home_power')
         .message('{{ if eq .Level "OK" }}OK — питание дома восстановлено{{ else }}CRITICAL — дома пропало внешнее питание, работа от ИБП{{ end }}')
         .crit(lambda: "power" < 0.5)
+        .details('{{ .Message }}<br>Уровень: {{ .Level }}<br>Время: {{ .Time.UTC.Format "02.01.2006 15:04:05" }} UTC<br>Длительность: {{ .Duration.Round 1000000000 }}<br>Задача: {{ .TaskName }}')
         .stateChangesOnly()
         .log('/var/lib/kapacitor/dansu_home_power-alert.log')
         .mqtt('dansu/alerts/monitoring/home_power')

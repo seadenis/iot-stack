@@ -15,6 +15,7 @@ isp_mmt
         .id('dansu_isp_mmt')
         .message('{{ if eq .Level "OK" }}OK — основной провайдер дома (MMT) снова отвечает на ping{{ else }}CRITICAL — основной провайдер дома (MMT) не отвечает на ping 3 минуты{{ end }}')
         .crit(lambda: "min_rtt" >= 10000.0 AND "n" >= 2)
+        .details('{{ .Message }}<br>Уровень: {{ .Level }}<br>Время: {{ .Time.UTC.Format "02.01.2006 15:04:05" }} UTC<br>Длительность: {{ .Duration.Round 1000000000 }}<br>Задача: {{ .TaskName }}')
         .stateChangesOnly()
         .log('/var/lib/kapacitor/dansu_isp_mmt-alert.log')
         .mqtt('dansu/alerts/monitoring/isp_mmt')
