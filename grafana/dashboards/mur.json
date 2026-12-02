@@ -1046,46 +1046,10 @@
                       "group": "influxdb",
                       "kind": "DataQuery",
                       "spec": {
-                        "groupBy": [
-                          {
-                            "params": [
-                              "$__interval"
-                            ],
-                            "type": "time"
-                          },
-                          {
-                            "params": [
-                              "null"
-                            ],
-                            "type": "fill"
-                          }
-                        ],
-                        "measurement": "mqtt_data",
-                        "orderByTime": "ASC",
-                        "policy": "default",
-                        "resultFormat": "time_series",
-                        "select": [
-                          [
-                            {
-                              "params": [
-                                "value_f"
-                              ],
-                              "type": "field"
-                            },
-                            {
-                              "params": [],
-                              "type": "last"
-                            }
-                          ]
-                        ],
-                        "tags": [
-                          {
-                            "condition": "AND",
-                            "key": "channel::tag",
-                            "operator": "=",
-                            "value": "pi/RTT_MMT"
-                          }
-                        ]
+                        "alias": "ICMP RTT",
+                        "query": "SELECT last(\"value_f\") FROM \"mqtt_data\"\nWHERE $timeFilter\n  AND \"client\" = 'wb_AMTXYWW3'\n  AND \"channel\" = 'pi/RTT_Home'\nGROUP BY time($__interval)\nfill(none)",
+                        "rawQuery": true,
+                        "resultFormat": "time_series"
                       },
                       "version": "v0"
                     },
@@ -1120,7 +1084,7 @@
                         "10000": {
                           "color": "red",
                           "index": 0,
-                          "text": "No Internet"
+                          "text": "Нет ответа"
                         }
                       },
                       "type": "value"
@@ -3111,50 +3075,35 @@
                       "group": "influxdb",
                       "kind": "DataQuery",
                       "spec": {
-                        "alias": "Задержка",
-                        "groupBy": [
-                          {
-                            "params": [
-                              "$__interval"
-                            ],
-                            "type": "time"
-                          },
-                          {
-                            "params": [
-                              "null"
-                            ],
-                            "type": "fill"
-                          }
-                        ],
-                        "measurement": "mqtt_data",
-                        "orderByTime": "ASC",
-                        "policy": "default",
-                        "resultFormat": "time_series",
-                        "select": [
-                          [
-                            {
-                              "params": [
-                                "value_f"
-                              ],
-                              "type": "field"
-                            },
-                            {
-                              "params": [],
-                              "type": "mean"
-                            }
-                          ]
-                        ],
-                        "tags": [
-                          {
-                            "key": "channel::tag",
-                            "operator": "=",
-                            "value": "pi/RTT_Home"
-                          }
-                        ]
+                        "alias": "Мир Митино Телеком",
+                        "query": "SELECT mean(\"value_f\") FROM \"mqtt_data\"\nWHERE $timeFilter\n  AND \"client\" = 'wb_AMTXYWW3'\n  AND \"channel\" = 'pi/RTT_Home'\n  AND \"value_f\" \u003e 0 AND \"value_f\" \u003c 10000\nGROUP BY time($__interval)\nfill(null)",
+                        "rawQuery": true,
+                        "resultFormat": "time_series"
                       },
                       "version": "v0"
                     },
                     "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "ff0df601o8w00b"
+                      },
+                      "group": "influxdb",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "alias": "МТС",
+                        "query": "SELECT mean(\"value_f\") FROM \"mqtt_data\"\nWHERE $timeFilter\n  AND \"client\" = 'wb_AMTXYWW3'\n  AND \"channel\" = 'pi/RTT_Home_MTS'\n  AND \"value_f\" \u003e 0 AND \"value_f\" \u003c 10000\nGROUP BY time($__interval)\nfill(null)",
+                        "rawQuery": true,
+                        "resultFormat": "time_series"
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
                   }
                 }
               ],
@@ -3231,7 +3180,7 @@
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "mqtt_data.mean"
+                      "options": "Мир Митино Телеком"
                     },
                     "properties": [
                       {
@@ -3246,13 +3195,13 @@
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "Задержка"
+                      "options": "МТС"
                     },
                     "properties": [
                       {
                         "id": "color",
                         "value": {
-                          "fixedColor": "purple",
+                          "fixedColor": "light-blue",
                           "mode": "fixed"
                         }
                       }
