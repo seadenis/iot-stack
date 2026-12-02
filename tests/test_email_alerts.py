@@ -37,9 +37,10 @@ class KapacitorSmtp(unittest.TestCase):
     def test_disabled_by_default_enabled_only_by_entrypoint(self):
         self.assertIs(self.smtp['enabled'], False)
 
-    def test_implicit_tls_with_verification(self):
+    def test_starttls_with_verification(self):
+        # Kapacitor 1.8.6 does not speak implicit TLS on 465 (connection hangs); 587 upgrades via STARTTLS.
         self.assertEqual(self.smtp['host'], 'smtp.yandex.ru')
-        self.assertEqual(self.smtp['port'], 465)
+        self.assertEqual(self.smtp['port'], 587)
         self.assertIs(self.smtp.get('no-verify', False), False)
 
     def test_addresses_and_no_password_in_file(self):
