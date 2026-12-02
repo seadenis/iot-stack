@@ -27,7 +27,10 @@ services:
         max-file: "3"
 
   influxdb:
-    image: influxdb:1.8.10
+    # 1.13.2 pinned by digest (T04b). The 1.11+ image defaults to uid 1500; keep root as 1.8 did
+    # until the volume/backup/secrets ownership moves in T11.
+    image: influxdb:1.13.2@sha256:1af977b298d63558897aeab3533e4f4e4d31dc9755da0b9b625fb3a4e56da332
+    user: "0:0"
     restart: unless-stopped
     container_name: influxdb
     volumes:
