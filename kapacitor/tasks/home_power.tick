@@ -1,14 +1,18 @@
 dbrp "mqtt_data"."autogen"
 
+// EXT1_IN11 is published only on change. min() over a short window keeps a brief outage visible
+// for 3 minutes (6 runs); during a long outage the window is empty, so the alert keeps CRITICAL.
+// Caveat: a Kapacitor restart during an outage loses the CRITICAL state until the next change.
+
 var home_power =
     batch
         |query('''
-            SELECT last("value_f") AS "power"
+            SELECT min("value_f") AS "power"
             FROM "mqtt_data"."autogen"."mqtt_data"
             WHERE "channel" = 'wb-gpio/EXT1_IN11'
         ''')
-            .period(7d)
-            .every(1m)
+            .period(3m)
+            .every(30s)
 
 home_power
     |alert()

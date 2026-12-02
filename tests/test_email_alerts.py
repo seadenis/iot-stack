@@ -146,7 +146,10 @@ class Ticks(unittest.TestCase):
     def test_power_alert_on_zero(self):
         t = tick('home_power')
         self.assertRegex(t, r'\.crit\(lambda:\s*"power"\s*<\s*0\.5\s*\)')
-        self.assertRegex(t, r"\.period\((\d+)d\)")
+        # 02.12.2026: a 36 s outage was missed with last() over 7d; min() over 3m / every 30s catches blips.
+        self.assertIn('min("value_f") AS "power"', t)
+        self.assertIn('.period(3m)', t)
+        self.assertIn('.every(30s)', t)
 
     def test_isp_alerts_need_whole_window_failed(self):
         mmt, mts = tick('isp_mmt'), tick('isp_mts_neighbor')
