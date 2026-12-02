@@ -1,0 +1,23 @@
+dbrp "mqtt_data"."autogen"
+
+var isp_mmt =
+    batch
+        |query('''
+            SELECT min("value_f") AS "min_rtt", count("value_f") AS "n"
+            FROM "mqtt_data"."autogen"."mqtt_data"
+            WHERE "channel" = 'pi/RTT_Home'
+        ''')
+            .period(3m)
+            .every(1m)
+
+isp_mmt
+    |alert()
+        .id('dansu_isp_mmt')
+        .message('{{ if eq .Level "OK" }}OK — основной провайдер дома (MMT) снова отвечает на ping{{ else }}CRITICAL — основной провайдер дома (MMT) не отвечает на ping 3 минуты{{ end }}')
+        .crit(lambda: "min_rtt" >= 10000.0 AND "n" >= 2)
+        .stateChangesOnly()
+        .log('/var/lib/kapacitor/dansu_isp_mmt-alert.log')
+        .mqtt('dansu/alerts/monitoring/isp_mmt')
+            .brokerName('home-alerts')
+            .qos(1)
+        .email()

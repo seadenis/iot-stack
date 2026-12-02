@@ -1,0 +1,34 @@
+name: alerts CI
+
+on:
+  pull_request:
+    paths:
+      - "kapacitor.conf"
+      - "kapacitor-entrypoint-with-secrets.sh"
+      - "kapacitor/**"
+      - "telegraf/monitoring.conf"
+      - "docker-compose*.yml"
+      - "tests/test_email_alerts.py"
+      - ".github/workflows/alerts-ci.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "kapacitor.conf"
+      - "kapacitor-entrypoint-with-secrets.sh"
+      - "kapacitor/**"
+      - "telegraf/monitoring.conf"
+      - "docker-compose*.yml"
+      - "tests/test_email_alerts.py"
+      - ".github/workflows/alerts-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kapacitor/Telegraf alert config tests
+        run: python3 -m unittest discover -s tests -p 'test_email_alerts.py' -v

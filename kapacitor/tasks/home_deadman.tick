@@ -22,3 +22,4 @@ home_presence
         .mqtt('dansu/alerts/monitoring/home_deadman')
             .brokerName('home-alerts')
             .qos(1)
+        .email()
