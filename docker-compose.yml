@@ -31,7 +31,7 @@ services:
     restart: unless-stopped
     container_name: influxdb
     volumes:
-      - influxdb-data:/root
+      - influxdb-data:/var/lib/influxdb
       - ./secrets:/run/secrets
       - ./influxdb/init-scripts:/docker-entrypoint-initdb.d
       - ./influxdb/backup:/backup
@@ -39,6 +39,10 @@ services:
     ports:
       - "127.0.0.1:8086:8086"
     environment:
+      # Data lives at the volume root (T04a); explicit dirs because ./influxdb/etc hides the image config.
+      - INFLUXDB_META_DIR=/var/lib/influxdb/meta
+      - INFLUXDB_DATA_DIR=/var/lib/influxdb/data
+      - INFLUXDB_DATA_WAL_DIR=/var/lib/influxdb/wal
       - INFLUXDB_COORDINATOR_MAX_SELECT_POINT=0
       - INFLUXDB_HTTP_MAX_ROW_LIMIT=100000
       - INFLUXDB_HTTP_AUTH_ENABLED=true
