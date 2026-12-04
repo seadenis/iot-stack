@@ -1,0 +1,23 @@
+dbrp "mqtt_data"."autogen"
+
+// UPS (NUT on proxmox100) publishes every 30 s while the home is up; values of one run are joined by time.
+var ob = batch |query('''SELECT last("value_f") AS "v" FROM "mqtt_data"."autogen"."mqtt_data" WHERE "channel" = 'nut/on_battery' ''').period(2m).every(30s)
+var ch = batch |query('''SELECT last("value_f") AS "v" FROM "mqtt_data"."autogen"."mqtt_data" WHERE "channel" = 'nut/charge' ''').period(2m).every(30s)
+var rt = batch |query('''SELECT last("value_f") AS "v" FROM "mqtt_data"."autogen"."mqtt_data" WHERE "channel" = 'nut/runtime_min' ''').period(2m).every(30s)
+
+ob
+    |join(ch, rt)
+        .as('ob', 'ch', 'rt')
+        .tolerance(1m)
+    |alert()
+        .id('dansu_home_ups')
+        .message('{{ if eq .Level "OK" }}OK — ИБП снова от сети{{ else if eq .Level "WARNING" }}WARNING — ИБП работает от батареи{{ else }}CRITICAL — ИБП: заряд ниже 50% или осталось меньше 8 мин{{ end }}, заряд {{ index .Fields "ch.v" }}%, осталось ~{{ index .Fields "rt.v" }} мин')
+        .warn(lambda: "ob.v" > 0.5)
+        .crit(lambda: "ob.v" > 0.5 AND ("ch.v" < 50.0 OR "rt.v" < 8.0))
+        .details('{{ .Message }}<br>Уровень: {{ .Level }}<br>Время: {{ .Time.UTC.Format "02.01.2006 15:04:05" }} UTC<br>Длительность: {{ .Duration.Round 1000000000 }}<br>Задача: {{ .TaskName }}')
+        .stateChangesOnly()
+        .log('/var/lib/kapacitor/dansu_home_ups-alert.log')
+        .mqtt('dansu/alerts/monitoring/home_ups')
+            .brokerName('home-alerts')
+            .qos(1)
+        .email()
