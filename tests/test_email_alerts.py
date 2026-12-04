@@ -14,6 +14,7 @@ NEW_TASKS = {
     'home_power': "'wb-gpio/EXT1_IN11'",
     'isp_mmt': "'pi/RTT_Home'",
     'isp_mts_neighbor': "'pi/RTT_Home_MTS'",
+    'home_ups': "'nut/on_battery'",
 }
 EMAIL_TASKS = ['home_deadman', *NEW_TASKS]
 
@@ -171,6 +172,17 @@ class Ticks(unittest.TestCase):
         self.assertIn('.period(5m)', mts)
         self.assertRegex(mts, r'"max_rtt"\s*<\s*0')
         self.assertRegex(mts, r'"n"\s*>=\s*3')
+
+    def test_ups_alert_joins_one_publish_run(self):
+        t = tick('home_ups')
+        for ch in ('nut/on_battery', 'nut/charge', 'nut/runtime_min'):
+            self.assertIn(f"'{ch}'", t)
+        self.assertRegex(t, r"\|join\(ch, rt\)\s+\.as\('ob', 'ch', 'rt'\)\s+\.tolerance\(1m\)")
+        self.assertRegex(t, r'\.warn\(lambda:\s*"ob\.v" > 0\.5\)')
+        self.assertRegex(t, r'\.crit\(lambda:\s*"ob\.v" > 0\.5 AND \("ch\.v" < 50\.0 OR "rt\.v" < 8\.0\)\)')
+        msg = re.search(r"\.message\('(.*?)'\)\n", t, re.S)[1]
+        self.assertIn('index .Fields "ch.v"', msg)
+        self.assertIn('index .Fields "rt.v"', msg)
 
     def test_no_tcp_probe_task(self):
         # Owner decision 02.12.2026: no inbound TCP checks from the VPS (Giga ACL stays closed to it).
