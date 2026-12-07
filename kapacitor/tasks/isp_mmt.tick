@@ -1,24 +1,52 @@
 dbrp "mqtt_data"."autogen"
 
-var isp_mmt =
+var mmt =
     batch
         |query('''
             SELECT min("value_f") AS "min_rtt", count("value_f") AS "n"
             FROM "mqtt_data"."autogen"."mqtt_data"
             WHERE "channel" = 'pi/RTT_Home'
         ''')
-            .period(3m)
+            .period(10m)
             .every(1m)
+            .align()
 
-isp_mmt
+var mts =
+    batch
+        |query('''
+            SELECT max("value_f") AS "max_rtt", count("value_f") AS "n"
+            FROM "mqtt_data"."autogen"."mqtt_data"
+            WHERE "channel" = 'pi/RTT_Home_MTS'
+        ''')
+            .period(10m)
+            .every(1m)
+            .align()
+
+mmt
     |alert()
         .id('dansu_isp_mmt')
-        .message('{{ if eq .Level "OK" }}OK — основной провайдер дома (MMT) снова отвечает на ping{{ else }}CRITICAL — основной провайдер дома (MMT) не отвечает на ping 3 минуты{{ end }}')
-        .crit(lambda: "min_rtt" >= 10000.0 AND "n" >= 2)
+        .message('{{ if eq .Level "OK" }}OK — основной провайдер дома (MMT) снова отвечает на ping{{ else }}WARNING — основной провайдер дома (MMT) не отвечает на ping 10 минут; проверьте резервный канал{{ end }}')
+        .warn(lambda: "min_rtt" >= 10000.0 AND "n" >= 2)
         .details('{{ .Message }}<br>Уровень: {{ .Level }}<br>Время: {{ .Time.UTC.Format "02.01.2006 15:04:05" }} UTC<br>Длительность: {{ .Duration.Round 1000000000 }}<br>Задача: {{ .TaskName }}')
         .stateChangesOnly()
         .log('/var/lib/kapacitor/dansu_isp_mmt-alert.log')
         .mqtt('dansu/alerts/monitoring/isp_mmt')
+            .brokerName('home-alerts')
+            .qos(1)
+        .email()
+
+mmt
+    |join(mts)
+        .as('mmt', 'mts')
+        .tolerance(1m)
+    |alert()
+        .id('dansu_isp_home_all_down')
+        .message('{{ if eq .Level "OK" }}OK — дом снова доступен хотя бы через одного провайдера{{ else }}CRITICAL — дом недоступен: не отвечают ни MMT, ни МТС соседа 10 минут{{ end }}')
+        .crit(lambda: "mmt.min_rtt" >= 10000.0 AND "mmt.n" >= 2 AND "mts.max_rtt" < 0.0 AND "mts.n" >= 3)
+        .details('{{ .Message }}<br>Уровень: {{ .Level }}<br>Время: {{ .Time.UTC.Format "02.01.2006 15:04:05" }} UTC<br>Длительность: {{ .Duration.Round 1000000000 }}<br>Задача: {{ .TaskName }}')
+        .stateChangesOnly()
+        .log('/var/lib/kapacitor/dansu_isp_home_all_down-alert.log')
+        .mqtt('dansu/alerts/monitoring/isp_home_all_down')
             .brokerName('home-alerts')
             .qos(1)
         .email()

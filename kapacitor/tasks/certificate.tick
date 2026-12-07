@@ -5,19 +5,21 @@ var certificate =
         |query('''
             SELECT
                 last("verify_ok") AS "verify_ok",
+                max("verify_ok") AS "verify_ok_max",
                 last("parse_ok") AS "parse_ok",
+                max("parse_ok") AS "parse_ok_max",
                 last("days_remaining") AS "days_remaining"
             FROM "monitoring"."raw_180d"."dansu_certificate"
             WHERE "source" = 'dansu-ops'
               AND "target" = 'dansu1.ru'
         ''')
-            .period(10m)
+            .period(15m)
             .every(1m)
 
 certificate
     |alert()
         .id('dansu_certificate')
-        .message('DANSU certificate: {{ if eq .Level "OK" }}RESTORED — сертификат валиден, срок действия в норме{{ else if eq .Level "WARNING" }}WARNING — до окончания сертификата осталось менее 21 дня{{ else }}CRITICAL — сертификат невалиден, не разбирается или до окончания осталось менее 7 дней{{ end }}; days_remaining={{ index .Fields "days_remaining" }}; verify={{ index .Fields "verify_ok" }}; parse={{ index .Fields "parse_ok" }}')
+        .message('DANSU certificate: {{ if eq .Level "OK" }}RESTORED — сертификат валиден, срок действия в норме{{ else if eq .Level "WARNING" }}WARNING — до окончания сертификата осталось менее 21 дня{{ else }}CRITICAL — сертификат не проходит проверку/не получен 15 минут или осталось менее 7 дней{{ end }}; days_remaining={{ index .Fields "days_remaining" }}; verify={{ index .Fields "verify_ok" }}; parse={{ index .Fields "parse_ok" }}')
         .warn(lambda:
             "verify_ok" == 1
             AND "parse_ok" == 1
@@ -25,9 +27,9 @@ certificate
             AND "days_remaining" >= 7
         )
         .crit(lambda:
-            "verify_ok" != 1
-            OR "parse_ok" != 1
-            OR "days_remaining" < 7
+            "verify_ok_max" != 1
+            OR "parse_ok_max" != 1
+            OR ("parse_ok" == 1 AND "days_remaining" < 7)
         )
         .stateChangesOnly()
         .log('/var/lib/kapacitor/dansu_certificate-alert.log')

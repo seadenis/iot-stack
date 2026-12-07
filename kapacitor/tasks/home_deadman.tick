@@ -1,7 +1,7 @@
 dbrp "monitoring"."raw_180d"
 
 // Fast HOME probe runs every minute.
-// Alert when no heartbeat has been visible for more than ~3 minutes.
+// Alert when no heartbeat has been visible for more than 10 minutes.
 var home_presence =
     batch
         |query('''
@@ -10,13 +10,13 @@ var home_presence =
             WHERE "source" = 'dansu-ops'
               AND "target" = 'dansu1.ru'
         ''')
-            .period(3m)
+            .period(10m)
             .every(1m)
 
 home_presence
     |deadman(0.0, 1m)
         .id('dansu_home_deadman')
-        .message('{{ if eq .Level "OK" }}OK — данные от дома снова приходят{{ else }}CRITICAL — от дома нет данных больше 3 минут (проба с ops молчит){{ end }}')
+        .message('{{ if eq .Level "OK" }}OK — данные от дома снова приходят{{ else }}CRITICAL — от дома нет данных больше 10 минут (проба с ops молчит){{ end }}')
         .details('{{ .Message }}<br>Уровень: {{ .Level }}<br>Время: {{ .Time.UTC.Format "02.01.2006 15:04:05" }} UTC<br>Длительность: {{ .Duration.Round 1000000000 }}<br>Задача: {{ .TaskName }}')
         .stateChangesOnly()
         .log('/var/lib/kapacitor/dansu_home_deadman-alert.log')

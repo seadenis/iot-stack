@@ -9,31 +9,31 @@ var dns =
         |query('''
             SELECT
                 last("a_ok") AS "a_ok",
+                max("a_ok") AS "a_ok_max",
                 last("a_count") AS "a_count",
                 last("a_rc") AS "a_rc",
                 last("aaaa_count") AS "aaaa_count",
-                last("aaaa_rc") AS "aaaa_rc"
+                last("aaaa_rc") AS "aaaa_rc",
+                min("aaaa_rc") AS "aaaa_rc_min"
             FROM "monitoring"."raw_180d"."dansu_dns"
             WHERE "source" = 'dansu-ops'
               AND "target" = 'dansu1.ru'
         ''')
-            .period(10m)
+            .period(15m)
             .every(1m)
 
 dns
     |alert()
         .id('dansu_dns_health')
-        .message('DANSU DNS: {{ if eq .Level "OK" }}RESTORED — DNS-проверка снова проходит нормально{{ else if eq .Level "WARNING" }}WARNING — IPv4 DNS работает, но проверка AAAA завершилась ошибкой{{ else }}CRITICAL — A-запись dansu1.ru не разрешается корректно{{ end }}; A_count={{ index .Fields "a_count" }}; A_rc={{ index .Fields "a_rc" }}; AAAA_count={{ index .Fields "aaaa_count" }}; AAAA_rc={{ index .Fields "aaaa_rc" }}')
+        .message('DANSU DNS: {{ if eq .Level "OK" }}RESTORED — DNS-проверка снова проходит нормально{{ else if eq .Level "WARNING" }}WARNING — IPv4 DNS работает, но проверка AAAA завершилась ошибкой{{ else }}CRITICAL — A-запись dansu1.ru не разрешается корректно 15 минут{{ end }}; A_count={{ index .Fields "a_count" }}; A_rc={{ index .Fields "a_rc" }}; AAAA_count={{ index .Fields "aaaa_count" }}; AAAA_rc={{ index .Fields "aaaa_rc" }}')
         .warn(lambda:
             "a_ok" == 1
             AND "a_count" >= 1
             AND "a_rc" == 0
-            AND "aaaa_rc" != 0
+            AND "aaaa_rc_min" != 0
         )
         .crit(lambda:
-            "a_ok" != 1
-            OR "a_count" < 1
-            OR "a_rc" != 0
+            "a_ok_max" != 1
         )
         .stateChangesOnly()
         .log('/var/lib/kapacitor/dansu_dns_health-alert.log')
@@ -53,6 +53,7 @@ var headers =
         |query('''
             SELECT
                 last("curl_rc") AS "curl_rc",
+                min("curl_rc") AS "curl_rc_min",
                 last("hsts") AS "hsts",
                 last("csp") AS "csp",
                 last("x_content_type_options") AS "x_content_type_options",
@@ -64,13 +65,13 @@ var headers =
             WHERE "source" = 'dansu-ops'
               AND "target" = 'dansu1.ru'
         ''')
-            .period(10m)
+            .period(15m)
             .every(1m)
 
 headers
     |alert()
         .id('dansu_security_headers')
-        .message('DANSU security headers: {{ if eq .Level "OK" }}RESTORED — набор security headers снова соответствует baseline{{ else if eq .Level "WARNING" }}WARNING — отсутствует один или несколько дополнительных security headers{{ else }}CRITICAL — проверка HTTP headers недоступна либо отсутствует HSTS/CSP{{ end }}; HSTS={{ index .Fields "hsts" }}; CSP={{ index .Fields "csp" }}; XCTO={{ index .Fields "x_content_type_options" }}; Referrer={{ index .Fields "referrer_policy" }}; Permissions={{ index .Fields "permissions_policy" }}; XFO={{ index .Fields "x_frame_options" }}; curl_rc={{ index .Fields "curl_rc" }}')
+        .message('DANSU security headers: {{ if eq .Level "OK" }}RESTORED — набор security headers снова соответствует baseline{{ else if eq .Level "WARNING" }}WARNING — отсутствует один или несколько дополнительных security headers{{ else }}CRITICAL — проверка HTTP headers недоступна 15 минут либо отсутствует HSTS/CSP{{ end }}; HSTS={{ index .Fields "hsts" }}; CSP={{ index .Fields "csp" }}; XCTO={{ index .Fields "x_content_type_options" }}; Referrer={{ index .Fields "referrer_policy" }}; Permissions={{ index .Fields "permissions_policy" }}; XFO={{ index .Fields "x_frame_options" }}; curl_rc={{ index .Fields "curl_rc" }}')
         .warn(lambda:
             "curl_rc" == 0
             AND "hsts" == 1
@@ -84,9 +85,8 @@ headers
             )
         )
         .crit(lambda:
-            "curl_rc" != 0
-            OR "hsts" != 1
-            OR "csp" != 1
+            "curl_rc_min" != 0
+            OR ("curl_rc" == 0 AND ("hsts" != 1 OR "csp" != 1))
         )
         .stateChangesOnly()
         .log('/var/lib/kapacitor/dansu_security_headers-alert.log')
