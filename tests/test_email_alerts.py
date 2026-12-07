@@ -166,7 +166,7 @@ class Ticks(unittest.TestCase):
 
     def test_isp_alerts_need_whole_window_failed(self):
         mmt, mts = tick('isp_mmt'), tick('isp_mts_neighbor')
-        self.assertIn('.period(3m)', mmt)
+        self.assertIn(".period(10m)", mmt)
         self.assertRegex(mmt, r'"min_rtt"\s*>=\s*10000')
         self.assertRegex(mmt, r'"n"\s*>=\s*2')
         self.assertIn('.period(5m)', mts)

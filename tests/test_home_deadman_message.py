@@ -14,7 +14,7 @@ class HomeDeadmanMessage(unittest.TestCase):
 
     def test_russian_ok_and_critical(self):
         self.assertRegex(self.msg, r'^\{\{ if eq \.Level "OK" \}\}OK — .+\{\{ else \}\}CRITICAL — .+\{\{ end \}\}$')
-        self.assertIn('больше 3 минут', self.msg)
+        self.assertIn('больше 10 минут', self.msg)
         self.assertRegex(self.msg, r'[а-я]')
 
     def test_old_english_text_gone(self):

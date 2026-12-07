@@ -5,35 +5,37 @@ var tls =
         |query('''
             SELECT
                 last("tls10_tested") AS "tls10_tested",
+                max("tls10_tested") AS "tls10_tested_max",
                 last("tls10_negotiated") AS "tls10_negotiated",
                 last("tls10_rejected") AS "tls10_rejected",
                 last("tls11_tested") AS "tls11_tested",
+                max("tls11_tested") AS "tls11_tested_max",
                 last("tls11_negotiated") AS "tls11_negotiated",
                 last("tls11_rejected") AS "tls11_rejected",
                 last("tls12_ok") AS "tls12_ok",
-                last("tls13_ok") AS "tls13_ok"
+                max("tls12_ok") AS "tls12_ok_max",
+                last("tls13_ok") AS "tls13_ok",
+                max("tls13_ok") AS "tls13_ok_max"
             FROM "monitoring"."raw_180d"."dansu_tls"
             WHERE "source" = 'dansu-ops'
               AND "target" = 'dansu1.ru'
         ''')
-            .period(10m)
+            .period(15m)
             .every(1m)
 
 tls
     |alert()
         .id('dansu_tls_security')
-        .message('DANSU TLS: {{ if eq .Level "OK" }}RESTORED — TLS policy снова соответствует требованиям{{ else if eq .Level "WARNING" }}WARNING — проверка блокировки legacy TLS дала неполный или неоднозначный результат{{ else }}CRITICAL — нарушена TLS policy: разрешён TLS 1.0/1.1 или недоступен TLS 1.2/1.3{{ end }}; TLS1.0 negotiated={{ index .Fields "tls10_negotiated" }} rejected={{ index .Fields "tls10_rejected" }}; TLS1.1 negotiated={{ index .Fields "tls11_negotiated" }} rejected={{ index .Fields "tls11_rejected" }}; TLS1.2={{ index .Fields "tls12_ok" }}; TLS1.3={{ index .Fields "tls13_ok" }}')
+        .message('DANSU TLS: {{ if eq .Level "OK" }}RESTORED — TLS policy снова соответствует требованиям{{ else if eq .Level "WARNING" }}WARNING — нет успешной проверки legacy TLS 15 минут (вероятно, сбой связи пробы){{ else }}CRITICAL — разрешён TLS 1.0/1.1 или TLS 1.2/1.3 недоступен 15 минут{{ end }}; TLS1.0 negotiated={{ index .Fields "tls10_negotiated" }} rejected={{ index .Fields "tls10_rejected" }}; TLS1.1 negotiated={{ index .Fields "tls11_negotiated" }} rejected={{ index .Fields "tls11_rejected" }}; TLS1.2={{ index .Fields "tls12_ok" }}; TLS1.3={{ index .Fields "tls13_ok" }}')
         .warn(lambda:
-            "tls10_tested" != 1
-            OR "tls11_tested" != 1
-            OR ("tls10_negotiated" == 0 AND "tls10_rejected" != 1)
-            OR ("tls11_negotiated" == 0 AND "tls11_rejected" != 1)
+            "tls10_tested_max" != 1
+            OR "tls11_tested_max" != 1
         )
         .crit(lambda:
             "tls10_negotiated" != 0
             OR "tls11_negotiated" != 0
-            OR "tls12_ok" != 1
-            OR "tls13_ok" != 1
+            OR "tls12_ok_max" != 1
+            OR "tls13_ok_max" != 1
         )
         .stateChangesOnly()
         .log('/var/lib/kapacitor/dansu_tls_security-alert.log')
