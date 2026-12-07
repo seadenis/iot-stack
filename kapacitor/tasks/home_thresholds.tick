@@ -1,0 +1,353 @@
+dbrp "mqtt_data"."autogen"
+
+// Poll raw points because InfluxDB subscriptions are disabled on dansu1.
+
+var water_riser_1_source = batch
+    |query('''
+        SELECT "value_f" FROM "mqtt_data"."autogen"."mqtt_data"
+        WHERE "client" = 'zigbee' AND "channel" = 'WC_water_pressure/bar_1'
+    ''')
+        .period(45m)
+        .every(1m)
+        .align()
+
+var water_riser_1_elapsed = water_riser_1_source
+    |elapsed('value_f', 1s)
+        .as('gap')
+
+var water_riser_1 = water_riser_1_source
+    |join(water_riser_1_elapsed)
+        .as('source', 'elapsed')
+    |eval(lambda: "source.value_f" / 1.01325, lambda: "elapsed.gap")
+        .as('reading', 'sample_gap')
+
+water_riser_1
+    |stateDuration(lambda: "reading" > 5.0 AND "sample_gap" <= 180)
+        .unit(1s)
+        .as('outside_for')
+    |last('outside_for')
+        .as('outside_for')
+        .usePointTimes()
+    |alert()
+        .id('water_riser_1_high')
+        .message('⚠️ Давление воды, стояк 1 выше 5 атм не менее 30 минут. Текущее значение {{ printf "%.2f" (index .Fields "reading") }} атм.')
+        .crit(lambda: "outside_for" >= 1800.0 AND unixNano(now()) - unixNano("time") <= 180000000000)
+        .stateChangesOnly()
+        .noRecoveries()
+        .mqtt('dansu/alerts/monitoring/home_thresholds/water_riser_1_high')
+            .brokerName('home-alerts')
+            .qos(2)
+            .retained(FALSE)
+
+var water_riser_2_source = batch
+    |query('''
+        SELECT "value_f" FROM "mqtt_data"."autogen"."mqtt_data"
+        WHERE "client" = 'zigbee' AND "channel" = 'WC_water_pressure/bar_2'
+    ''')
+        .period(45m)
+        .every(1m)
+        .align()
+
+var water_riser_2_elapsed = water_riser_2_source
+    |elapsed('value_f', 1s)
+        .as('gap')
+
+var water_riser_2 = water_riser_2_source
+    |join(water_riser_2_elapsed)
+        .as('source', 'elapsed')
+    |eval(lambda: "source.value_f" / 1.01325, lambda: "elapsed.gap")
+        .as('reading', 'sample_gap')
+
+water_riser_2
+    |stateDuration(lambda: "reading" > 5.0 AND "sample_gap" <= 180)
+        .unit(1s)
+        .as('outside_for')
+    |last('outside_for')
+        .as('outside_for')
+        .usePointTimes()
+    |alert()
+        .id('water_riser_2_high')
+        .message('⚠️ Давление воды, стояк 2 выше 5 атм не менее 30 минут. Текущее значение {{ printf "%.2f" (index .Fields "reading") }} атм.')
+        .crit(lambda: "outside_for" >= 1800.0 AND unixNano(now()) - unixNano("time") <= 180000000000)
+        .stateChangesOnly()
+        .noRecoveries()
+        .mqtt('dansu/alerts/monitoring/home_thresholds/water_riser_2_high')
+            .brokerName('home-alerts')
+            .qos(2)
+            .retained(FALSE)
+
+var radiation_source = batch
+    |query('''
+        SELECT "value_f" FROM "mqtt_data"."autogen"."mqtt_data"
+        WHERE "client" = 'zigbee' AND "channel" = 'Radiation_sensor/radiation_dose_per_hour'
+    ''')
+        .period(45m)
+        .every(1m)
+        .align()
+
+var radiation_elapsed = radiation_source
+    |elapsed('value_f', 1s)
+        .as('gap')
+
+var radiation = radiation_source
+    |join(radiation_elapsed)
+        .as('source', 'elapsed')
+    |eval(lambda: "source.value_f" / 2.0, lambda: "elapsed.gap")
+        .as('reading', 'sample_gap')
+
+radiation
+    |stateDuration(lambda: "reading" > 15.0 AND "sample_gap" <= 120)
+        .unit(1s)
+        .as('outside_for')
+    |last('outside_for')
+        .as('outside_for')
+        .usePointTimes()
+    |alert()
+        .id('radiation_high')
+        .message('⚠️ Радиация выше 15 мкР/ч не менее 30 минут. Текущее значение {{ printf "%.2f" (index .Fields "reading") }} мкР/ч.')
+        .crit(lambda: "outside_for" >= 1800.0 AND unixNano(now()) - unixNano("time") <= 120000000000)
+        .stateChangesOnly()
+        .noRecoveries()
+        .mqtt('dansu/alerts/monitoring/home_thresholds/radiation_high')
+            .brokerName('home-alerts')
+            .qos(2)
+            .retained(FALSE)
+
+var filter_in_ec_source = batch
+    |query('''
+        SELECT "value_f" FROM "mqtt_data"."autogen"."mqtt_data"
+        WHERE "client" = 'zigbee' AND "channel" = 'Water_quality_in/ec_unsmoothed'
+    ''')
+        .period(45m)
+        .every(1m)
+        .align()
+
+var filter_in_ec_elapsed = filter_in_ec_source
+    |elapsed('value_f', 1s)
+        .as('gap')
+
+var filter_in_ec = filter_in_ec_source
+    |join(filter_in_ec_elapsed)
+        .as('source', 'elapsed')
+    |eval(lambda: "source.value_f", lambda: "elapsed.gap")
+        .as('reading', 'sample_gap')
+
+filter_in_ec
+    |stateDuration(lambda: "reading" > 1000.0 AND "sample_gap" <= 420)
+        .unit(1s)
+        .as('outside_for')
+    |last('outside_for')
+        .as('outside_for')
+        .usePointTimes()
+    |alert()
+        .id('filter_in_ec_high')
+        .message('⚠️ Электропроводность до фильтра выше 1000 мкСм/см не менее 30 минут. Текущее значение {{ printf "%.2f" (index .Fields "reading") }} мкСм/см.')
+        .crit(lambda: "outside_for" >= 1800.0 AND unixNano(now()) - unixNano("time") <= 420000000000)
+        .stateChangesOnly()
+        .noRecoveries()
+        .mqtt('dansu/alerts/monitoring/home_thresholds/filter_in_ec_high')
+            .brokerName('home-alerts')
+            .qos(2)
+            .retained(FALSE)
+
+var filter_out_ec_source = batch
+    |query('''
+        SELECT "value_f" FROM "mqtt_data"."autogen"."mqtt_data"
+        WHERE "client" = 'zigbee' AND "channel" = 'Water_quality_out/ec_unsmoothed'
+    ''')
+        .period(45m)
+        .every(1m)
+        .align()
+
+var filter_out_ec_elapsed = filter_out_ec_source
+    |elapsed('value_f', 1s)
+        .as('gap')
+
+var filter_out_ec = filter_out_ec_source
+    |join(filter_out_ec_elapsed)
+        .as('source', 'elapsed')
+    |eval(lambda: "source.value_f", lambda: "elapsed.gap")
+        .as('reading', 'sample_gap')
+
+filter_out_ec
+    |stateDuration(lambda: "reading" > 800.0 AND "sample_gap" <= 420)
+        .unit(1s)
+        .as('outside_for')
+    |last('outside_for')
+        .as('outside_for')
+        .usePointTimes()
+    |alert()
+        .id('filter_out_ec_high')
+        .message('⚠️ Электропроводность после фильтра выше 800 мкСм/см не менее 30 минут. Текущее значение {{ printf "%.2f" (index .Fields "reading") }} мкСм/см.')
+        .crit(lambda: "outside_for" >= 1800.0 AND unixNano(now()) - unixNano("time") <= 420000000000)
+        .stateChangesOnly()
+        .noRecoveries()
+        .mqtt('dansu/alerts/monitoring/home_thresholds/filter_out_ec_high')
+            .brokerName('home-alerts')
+            .qos(2)
+            .retained(FALSE)
+
+var voltage_source = batch
+    |query('''
+        SELECT "value_f" FROM "mqtt_data"."autogen"."mqtt_data"
+        WHERE "client" = 'wb_AMTXYWW3' AND "channel" = 'e-meter/Urms'
+    ''')
+        .period(45m)
+        .every(1m)
+        .align()
+
+var voltage_elapsed = voltage_source
+    |elapsed('value_f', 1s)
+        .as('gap')
+
+var voltage = voltage_source
+    |join(voltage_elapsed)
+        .as('source', 'elapsed')
+    |eval(lambda: "source.value_f", lambda: "elapsed.gap")
+        .as('reading', 'sample_gap')
+
+voltage
+    |stateDuration(lambda: "reading" < 210.0 AND "sample_gap" <= 60)
+        .unit(1s)
+        .as('outside_for')
+    |last('outside_for')
+        .as('outside_for')
+        .usePointTimes()
+    |alert()
+        .id('voltage_low')
+        .message('⚠️ Напряжение сети ниже 210 В не менее 30 минут. Текущее значение {{ printf "%.2f" (index .Fields "reading") }} В.')
+        .crit(lambda: "outside_for" >= 1800.0 AND unixNano(now()) - unixNano("time") <= 60000000000)
+        .stateChangesOnly()
+        .noRecoveries()
+        .mqtt('dansu/alerts/monitoring/home_thresholds/voltage_low')
+            .brokerName('home-alerts')
+            .qos(2)
+            .retained(FALSE)
+
+voltage
+    |stateDuration(lambda: "reading" > 250.0 AND "sample_gap" <= 60)
+        .unit(1s)
+        .as('outside_for')
+    |last('outside_for')
+        .as('outside_for')
+        .usePointTimes()
+    |alert()
+        .id('voltage_high')
+        .message('⚠️ Напряжение сети выше 250 В не менее 30 минут. Текущее значение {{ printf "%.2f" (index .Fields "reading") }} В.')
+        .crit(lambda: "outside_for" >= 1800.0 AND unixNano(now()) - unixNano("time") <= 60000000000)
+        .stateChangesOnly()
+        .noRecoveries()
+        .mqtt('dansu/alerts/monitoring/home_thresholds/voltage_high')
+            .brokerName('home-alerts')
+            .qos(2)
+            .retained(FALSE)
+
+var frequency_source = batch
+    |query('''
+        SELECT "value_f" FROM "mqtt_data"."autogen"."mqtt_data"
+        WHERE "client" = 'wb_AMTXYWW3' AND "channel" = 'e-meter/Frequency'
+    ''')
+        .period(45m)
+        .every(1m)
+        .align()
+
+var frequency_elapsed = frequency_source
+    |elapsed('value_f', 1s)
+        .as('gap')
+
+var frequency = frequency_source
+    |join(frequency_elapsed)
+        .as('source', 'elapsed')
+    |eval(lambda: "source.value_f", lambda: "elapsed.gap")
+        .as('reading', 'sample_gap')
+
+frequency
+    |stateDuration(lambda: "reading" < 49.6 AND "sample_gap" <= 120)
+        .unit(1s)
+        .as('outside_for')
+    |last('outside_for')
+        .as('outside_for')
+        .usePointTimes()
+    |alert()
+        .id('frequency_low')
+        .message('⚠️ Частота сети ниже 49,6 Гц не менее 30 минут. Текущее значение {{ printf "%.2f" (index .Fields "reading") }} Гц.')
+        .crit(lambda: "outside_for" >= 1800.0 AND unixNano(now()) - unixNano("time") <= 120000000000)
+        .stateChangesOnly()
+        .noRecoveries()
+        .mqtt('dansu/alerts/monitoring/home_thresholds/frequency_low')
+            .brokerName('home-alerts')
+            .qos(2)
+            .retained(FALSE)
+
+frequency
+    |stateDuration(lambda: "reading" > 50.4 AND "sample_gap" <= 120)
+        .unit(1s)
+        .as('outside_for')
+    |last('outside_for')
+        .as('outside_for')
+        .usePointTimes()
+    |alert()
+        .id('frequency_high')
+        .message('⚠️ Частота сети выше 50,4 Гц не менее 30 минут. Текущее значение {{ printf "%.2f" (index .Fields "reading") }} Гц.')
+        .crit(lambda: "outside_for" >= 1800.0 AND unixNano(now()) - unixNano("time") <= 120000000000)
+        .stateChangesOnly()
+        .noRecoveries()
+        .mqtt('dansu/alerts/monitoring/home_thresholds/frequency_high')
+            .brokerName('home-alerts')
+            .qos(2)
+            .retained(FALSE)
+
+var atmosphere_source = batch
+    |query('''
+        SELECT "value_f" FROM "mqtt_data"."autogen"."mqtt_data"
+        WHERE "client" = 'zigbee' AND "channel" = 'Server_room_sensor/pressure'
+    ''')
+        .period(85m)
+        .every(1m)
+        .align()
+
+var atmosphere_elapsed = atmosphere_source
+    |elapsed('value_f', 1s)
+        .as('gap')
+
+var atmosphere = atmosphere_source
+    |join(atmosphere_elapsed)
+        .as('source', 'elapsed')
+    |eval(lambda: "source.value_f" / 1.33322387415, lambda: "elapsed.gap")
+        .as('reading', 'sample_gap')
+
+atmosphere
+    |stateDuration(lambda: "reading" < 720.0 AND "sample_gap" <= 1500)
+        .unit(1s)
+        .as('outside_for')
+    |last('outside_for')
+        .as('outside_for')
+        .usePointTimes()
+    |alert()
+        .id('atmosphere_low')
+        .message('⚠️ Атмосферное давление ниже 720 мм рт. ст. не менее 30 минут. Текущее значение {{ printf "%.2f" (index .Fields "reading") }} мм рт. ст.')
+        .crit(lambda: "outside_for" >= 1800.0 AND unixNano(now()) - unixNano("time") <= 1500000000000)
+        .stateChangesOnly()
+        .noRecoveries()
+        .mqtt('dansu/alerts/monitoring/home_thresholds/atmosphere_low')
+            .brokerName('home-alerts')
+            .qos(2)
+            .retained(FALSE)
+
+atmosphere
+    |stateDuration(lambda: "reading" > 770.0 AND "sample_gap" <= 1500)
+        .unit(1s)
+        .as('outside_for')
+    |last('outside_for')
+        .as('outside_for')
+        .usePointTimes()
+    |alert()
+        .id('atmosphere_high')
+        .message('⚠️ Атмосферное давление выше 770 мм рт. ст. не менее 30 минут. Текущее значение {{ printf "%.2f" (index .Fields "reading") }} мм рт. ст.')
+        .crit(lambda: "outside_for" >= 1800.0 AND unixNano(now()) - unixNano("time") <= 1500000000000)
+        .stateChangesOnly()
+        .noRecoveries()
+        .mqtt('dansu/alerts/monitoring/home_thresholds/atmosphere_high')
+            .brokerName('home-alerts')
+            .qos(2)
+            .retained(FALSE)
