@@ -216,15 +216,52 @@ services:
 #    labels:
 #      com.centurylinklabs.watchtower.enable: "${WATCHTOWER_LABEL}"
 
+  socket-proxy:
+    # uid 0 (no capabilities) owns docker.sock and the root of the shared volume.
+    image: wollomatic/socket-proxy:1.14.0@sha256:fead157c4de4092461267092be49c993c2e6dd296a54c89ed04b8c870016b045
+    restart: unless-stopped
+    container_name: socket-proxy
+    user: "0:2375"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    network_mode: none
+    mem_limit: 32m
+    memswap_limit: 48m
+    cpus: "0.10"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - socket-proxy:/var/run/socket-proxy
+    command:
+      - -proxysocketendpoint=/var/run/socket-proxy/docker.sock
+      - -proxysocketendpointfilemode=0660
+      - -allowGET=(?:/_ping|/v1\.[0-9]+/(?:_ping|version|info|containers/json|containers/[0-9a-f]+/(?:json|stats)))
+      - -allowHEAD=(?:/_ping|/v1\.[0-9]+/_ping)
+      - -allowhealthcheck
+      - -socketpath=/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "./healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "3"
+
   telegraf:
     image: telegraf:1.36.3-alpine
     restart: unless-stopped
     user: telegraf
     group_add:
-      - "${DOCKER_SOCK_GID:?DOCKER_SOCK_GID must be set}"
+      - "2375"
     depends_on:
       influxdb: { condition: service_started }
       mosquitto: { condition: service_started }
+      socket-proxy: { condition: service_healthy }
     container_name: telegraf
     mem_limit: 256m
     memswap_limit: 320m
@@ -236,7 +273,7 @@ services:
       - HOST_PROC=/proc
       - MQTT_PW=${MQTT_PW}
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
+      - socket-proxy:/var/run/socket-proxy:ro
       - ./telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro
     logging:
       driver: json-file
@@ -250,6 +287,7 @@ volumes:
   influxdb-data:
   kapacitor-data:
   grafana-storage:
+  socket-proxy:
 
 secrets:
   influx_grafana_password:
