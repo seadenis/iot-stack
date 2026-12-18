@@ -3,6 +3,8 @@ services:
     image: telegraf:1.38.4-alpine
     restart: unless-stopped
     container_name: telegraf-monitoring
+    security_opt:
+      - no-new-privileges:true
     mem_limit: 224m
     memswap_limit: 288m
     cpus: "0.35"
@@ -29,6 +31,12 @@ services:
     environment:
       - TZ=Europe/Moscow
 
+    healthcheck:
+      test: ["CMD-SHELL", "find /tmp/telegraf-pulse -mmin -3 | grep -q ."]
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     logging:
       driver: json-file
       options:
@@ -41,6 +49,8 @@ services:
     image: iot-stack-stack-probe:local
     restart: unless-stopped
     container_name: stack-probe
+    # Python as PID 1 ignores SIGTERM.
+    init: true
     mem_limit: 96m
     memswap_limit: 128m
     cpus: "0.50"
