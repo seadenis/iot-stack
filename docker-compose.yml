@@ -264,7 +264,6 @@ services:
       mosquitto: { condition: service_started }
       socket-proxy: { condition: service_healthy }
     container_name: telegraf
-    entrypoint: ["/bin/sh", "/usr/local/bin/telegraf-entrypoint.sh"]
     mem_limit: 256m
     memswap_limit: 320m
     cpus: "0.50"
@@ -276,7 +275,6 @@ services:
     volumes:
       - socket-proxy:/var/run/socket-proxy:ro
       - ./telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro
-      - ./telegraf/entrypoint-with-secrets.sh:/usr/local/bin/telegraf-entrypoint.sh:ro
     secrets:
       - mqtt_telegraf_pub_password
     logging:

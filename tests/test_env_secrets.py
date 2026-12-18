@@ -1,10 +1,6 @@
 """T11a: no secret values in container environments; secrets come from files."""
 from pathlib import Path
-import os
 import re
-import stat
-import subprocess
-import tempfile
 import unittest
 
 from test_socket_proxy import COMPOSE, list_items, service_block
@@ -12,7 +8,6 @@ from test_socket_proxy import COMPOSE, list_items, service_block
 ROOT = Path(__file__).resolve().parents[1]
 MONITORING = ROOT / 'docker-compose.monitoring.yml'
 TELEGRAF_CONF = ROOT / 'telegraf' / 'telegraf.conf'
-ENTRYPOINT = ROOT / 'telegraf' / 'entrypoint-with-secrets.sh'
 CI = ROOT / '.github' / 'workflows' / 'mqtt2influx-ci.yml'
 SECRETISH = re.compile(r'(PASS|PASSWORD|_PW|TOKEN|SECRET|API_?KEY)', re.I)
 
@@ -84,61 +79,20 @@ class Telegraf(unittest.TestCase):
         self.assertEqual(list_items(self.block, 'secrets'), ['mqtt_telegraf_pub_password'])
         self.assertEqual(top_level_secret_file('mqtt_telegraf_pub_password'), './secrets/mqtt_telegraf_pub_password')
 
-    def test_entrypoint_script_mounted_read_only(self):
-        self.assertIn('./telegraf/entrypoint-with-secrets.sh:/usr/local/bin/telegraf-entrypoint.sh:ro',
-                      list_items(self.block, 'volumes'))
-        self.assertRegex(self.block, r'(?m)^\s{4}entrypoint:\s*\[\s*"/bin/sh",\s*"/usr/local/bin/telegraf-entrypoint.sh"\s*\]\s*$')
+    def test_no_entrypoint_override(self):
+        self.assertNotIn('entrypoint', self.block)
+        self.assertFalse((ROOT / 'telegraf' / 'entrypoint-with-secrets.sh').exists())
 
     def test_t10_hardening_untouched(self):
         self.assertIn('socket-proxy:/var/run/socket-proxy:ro', list_items(self.block, 'volumes'))
         self.assertEqual(list_items(self.block, 'group_add'), ['2375'])
         self.assertNotIn('docker.sock:/var/run/docker.sock', self.block)
 
-    def test_config_still_reads_mqtt_pw_variable(self):
-        self.assertRegex(TELEGRAF_CONF.read_text(encoding='utf-8'), r'(?m)^\s*password\s*=\s*"\$\{?MQTT_PW\}?"\s*$')
-
-
-class TelegrafEntrypoint(unittest.TestCase):
-    """Run the entrypoint with /run/secrets redirected and a fake telegraf binary."""
-
-    def run_entrypoint(self, secret_content):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            secrets = tmp / 'secrets'
-            secrets.mkdir()
-            if secret_content is not None:
-                (secrets / 'mqtt_telegraf_pub_password').write_text(secret_content, encoding='utf-8')
-            bindir = tmp / 'bin'
-            bindir.mkdir()
-            fake = bindir / 'telegraf'
-            fake.write_text('#!/bin/sh\nprintf "LEN=%s ARGS=%s\\n" "${#MQTT_PW}" "$*"\n', encoding='utf-8')
-            fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
-            script = tmp / 'entry.sh'
-            script.write_text(ENTRYPOINT.read_text(encoding='utf-8').replace('/run/secrets/', f'{secrets}/'),
-                              encoding='utf-8')
-            env = {'PATH': f'{bindir}:/usr/bin:/bin'}
-            return subprocess.run(['sh', str(script)], capture_output=True, text=True, env=env, timeout=20)
-
-    def test_exports_password_without_trailing_newline(self):
-        r = self.run_entrypoint('a' * 64 + '\n')
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn('LEN=64 ', r.stdout)
-        self.assertIn('--config /etc/telegraf/telegraf.conf', r.stdout)
-
-    def test_missing_secret_fails_before_exec(self):
-        r = self.run_entrypoint(None)
-        self.assertNotEqual(r.returncode, 0)
-        self.assertNotIn('LEN=', r.stdout)
-
-    def test_empty_secret_fails_before_exec(self):
-        r = self.run_entrypoint('')
-        self.assertNotEqual(r.returncode, 0)
-        self.assertNotIn('LEN=', r.stdout)
-
-    def test_script_does_not_echo_secret(self):
-        text = ENTRYPOINT.read_text(encoding='utf-8')
-        self.assertNotRegex(text, r'set\s+-[a-z]*x')
-        self.assertNotRegex(text, r'echo[^\n]*\$MQTT_PW')
+    def test_config_reads_password_from_docker_secret_store(self):
+        conf = TELEGRAF_CONF.read_text(encoding='utf-8')
+        self.assertRegex(conf, r'(?m)^\[\[secretstores\.docker\]\]\s*\n\s*id\s*=\s*"docker_secretstore"\s*$')
+        self.assertRegex(conf, r'(?m)^\s*password\s*=\s*"@\{docker_secretstore:mqtt_telegraf_pub_password\}"\s*$')
+        self.assertNotIn('MQTT_PW', conf)
 
 
 class CiWorkflow(unittest.TestCase):
