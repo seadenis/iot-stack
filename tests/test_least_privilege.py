@@ -1,8 +1,11 @@
 """T11c: read-only root filesystem and no capabilities where the image allows it."""
 import re
 import unittest
+from pathlib import Path
 
 from test_container_hardening import services, sub_block
+
+ROOT = Path(__file__).resolve().parents[1]
 
 # service -> tmpfs entries; writable state lives only in these and in named volumes
 LOCKED = {
@@ -12,13 +15,22 @@ LOCKED = {
     'telegraf-monitoring': ['/tmp:size=8m,mode=1777'],
     'grafana': ['/tmp:size=128m,mode=1777'],  # plugin sockets and downloads
     'stack-probe': ['/tmp:size=16m,mode=1777'],
+    'nginx': ['/run:size=1m,mode=755'],
+    'mosquitto': ['/tmp:size=4m,mode=1777'],  # the deploy role keeps short-lived client configs here
+    'kapacitor': ['/tmp:size=8m,mode=1777', '/replay:size=8m,mode=700'],
 }
 # the only capabilities any locked service gets back
-CAPS = {'stack-probe': {'DAC_READ_SEARCH', 'CHOWN', 'SETUID', 'SETGID'}}
-# not yet: T11c-2 (nginx, mosquitto, kapacitor) and T11c-influx
-PENDING = {'nginx', 'mosquitto', 'kapacitor', 'influxdb'}
+CAPS = {
+    'stack-probe': {'DAC_READ_SEARCH', 'CHOWN', 'SETUID', 'SETGID'},
+    # root master: TLS key of uid 1883, log owned by uid 101 after a reopen, cache dirs, workers as uid 101
+    'nginx': {'CHOWN', 'DAC_OVERRIDE', 'SETUID', 'SETGID'},
+    'kapacitor': {'DAC_OVERRIDE'},  # root process, data volume owned by uid 999
+}
+# not yet: T11c-influx
+PENDING = {'influxdb'}
 # explicit `user:` of locked services; the others run as their image user, None = key absent
-USERS = {'socket-proxy': '"0:2375"', 'telegraf': 'telegraf', 'telegraf-monitoring': 'telegraf'}
+USERS = {'socket-proxy': '"0:2375"', 'telegraf': 'telegraf', 'telegraf-monitoring': 'telegraf',
+         'mosquitto': '"1883:1883"'}
 # host namespaces only telegraf needs (host metrics); docker.sock only behind the proxy
 NAMESPACES = {'telegraf': {'network_mode: host', 'pid: host', 'userns_mode: host'}, 'socket-proxy': {'network_mode: none'}}
 
@@ -80,12 +92,26 @@ class LeastPrivilege(unittest.TestCase):
         for name, extra in (('grafana', "    privileged: true\n"), ('grafana', "    user: '0'\n"),
                             ('grafana', '    cap_add: [SYS_ADMIN]\n'), ('grafana', '    cap_add:\n      - SYS_ADMIN # why\n'),
                             ('telegraf', '    cap_add:\n      - "SYS_ADMIN"\n'), ('mqtt2influx', '    pid: host\n'),
-                            ('grafana', '    devices:\n      - /dev/mem\n')):
+                            ('grafana', '    devices:\n      - /dev/mem\n'),
+                            ('mosquitto', '    cap_add:\n      - NET_ADMIN\n'), ('nginx', '    privileged: true\n')):
             broken = LeastPrivilege('test_capabilities')
             broken.services = dict(self.services, **{name: extra + self.services[name]})
             with self.assertRaises(AssertionError, msg=f'{name}: {extra!r} not caught'):
                 broken.test_capabilities()
                 broken.test_no_other_way_to_regain_privileges()
+
+    def test_writable_mounts(self):
+        """Everything else these services mount is read-only."""
+        for name, expected in (
+                ('nginx', {'/var/cache/nginx', '/var/log/nginx/access.log'}),
+                ('mosquitto', {'/mosquitto/data', '/mosquitto/log', '/mosquitto/config/passwd'}),
+                ('kapacitor', {'/var/lib/kapacitor'})):
+            mounts = [x.split(':') for x in items(self.services[name], 'volumes')]
+            self.assertEqual({x[1] for x in mounts if x[2:] != ['ro']}, expected, name)
+
+    def test_nginx_cache_is_a_declared_named_volume(self):
+        self.assertIn('nginx-cache:/var/cache/nginx', items(self.services['nginx'], 'volumes'))
+        self.assertRegex((ROOT / 'docker-compose.yml').read_text(), r'(?m)^volumes:\n(?:  [\w-]+:\n)*  nginx-cache:\n')
 
     def test_healthcheck_pulse_is_writable(self):
         for name in ('telegraf', 'telegraf-monitoring'):

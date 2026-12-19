@@ -5,17 +5,23 @@ services:
     container_name: mosquitto
     security_opt:
       - no-new-privileges:true
+    user: "1883:1883"
+    read_only: true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=4m,mode=1777
     mem_limit: 64m
     memswap_limit: 96m
     cpus: "0.25"
     volumes:
-      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./mosquitto/config/passwd:/mosquitto/config/passwd
       - ./mosquitto/client-ca.crt:/mosquitto/config/client-ca.crt:ro
       - mosquitto-data:/mosquitto/data
       - mosquitto-log:/mosquitto/log
-      - /etc/letsencrypt/live/dansu1.ru/fullchain.pem:/mosquitto/certs/fullchain.pem
-      - /etc/letsencrypt/live/dansu1.ru/privkey.pem:/mosquitto/certs/privkey.pem
+      - /etc/letsencrypt/live/dansu1.ru/fullchain.pem:/mosquitto/certs/fullchain.pem:ro
+      - /etc/letsencrypt/live/dansu1.ru/privkey.pem:/mosquitto/certs/privkey.pem:ro
     ports:
       # Inside the Docker network and reachable from the host; externally only TLS.
       - "127.0.0.1:1883:1883"
@@ -146,6 +152,15 @@ services:
     container_name: kapacitor
     security_opt:
       - no-new-privileges:true
+    read_only: true
+    cap_drop:
+      - ALL
+    # DAC_OVERRIDE: the data volume is owned by uid 999, and /replay is created in / at startup.
+    cap_add:
+      - DAC_OVERRIDE
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+      - /replay:size=8m,mode=700
     mem_limit: 256m
     memswap_limit: 320m
     cpus: "0.50"
@@ -241,6 +256,19 @@ services:
     container_name: nginx
     security_opt:
       - no-new-privileges:true
+    read_only: true
+    cap_drop:
+      - ALL
+    # Master (uid 0): DAC_OVERRIDE reads the TLS key of uid 1883 and opens the log after a reopen (uid 101),
+    # CHOWN prepares the cache dirs, SETUID/SETGID start the workers (uid 101, no capabilities).
+    # The cache is a volume, not tmpfs: tmpfs counts against mem_limit.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
+    tmpfs:
+      - /run:size=1m,mode=755
     mem_limit: 64m
     memswap_limit: 96m
     cpus: "0.50"
@@ -248,6 +276,7 @@ services:
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
       - /var/log/dansu-nginx/access.log:/var/log/nginx/access.log
+      - nginx-cache:/var/cache/nginx
     ports:
       - "0.0.0.0:80:80"
       - "0.0.0.0:443:443"
@@ -347,6 +376,7 @@ services:
         max-file: "3"
 
 volumes:
+  nginx-cache:
   mosquitto-data:
   mosquitto-log:
   influxdb-data:
