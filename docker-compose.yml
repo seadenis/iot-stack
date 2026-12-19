@@ -195,9 +195,9 @@ services:
     read_only: true
     cap_drop:
       - ALL
-    # /tmp is needed for plugin sockets.
+    # /tmp holds plugin sockets and plugin archives while they are downloaded.
     tmpfs:
-      - /tmp:size=32m,mode=1777
+      - /tmp:size=128m,mode=1777
     entrypoint: ["/bin/sh", "/usr/local/bin/grafana-entrypoint-with-secrets.sh"]
     depends_on:
       influxdb: { condition: service_started }

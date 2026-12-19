@@ -10,17 +10,35 @@ LOCKED = {
     'mqtt2influx': [],
     'telegraf': ['/tmp:size=8m,mode=1777'],
     'telegraf-monitoring': ['/tmp:size=8m,mode=1777'],
-    'grafana': ['/tmp:size=32m,mode=1777'],  # plugin sockets
+    'grafana': ['/tmp:size=128m,mode=1777'],  # plugin sockets and downloads
     'stack-probe': ['/tmp:size=16m,mode=1777'],
 }
 # the only capabilities any locked service gets back
 CAPS = {'stack-probe': {'DAC_READ_SEARCH', 'CHOWN', 'SETUID', 'SETGID'}}
 # not yet: T11c-2 (nginx, mosquitto, kapacitor) and T11c-influx
 PENDING = {'nginx', 'mosquitto', 'kapacitor', 'influxdb'}
+# explicit `user:` of locked services; the others run as their image user, None = key absent
+USERS = {'socket-proxy': '"0:2375"', 'telegraf': 'telegraf', 'telegraf-monitoring': 'telegraf'}
+# host namespaces only telegraf needs (host metrics); docker.sock only behind the proxy
+NAMESPACES = {'telegraf': {'network_mode: host', 'pid: host', 'userns_mode: host'}, 'socket-proxy': {'network_mode: none'}}
+
+
+def uncommented(block):
+    return '\n'.join(re.sub(r'\s+#.*$', '', x) for x in block.splitlines() if not x.lstrip().startswith('#'))
 
 
 def items(block, key):
-    return re.findall(r'^      - (\S+)\s*$', sub_block(block, key), re.M)
+    """Entries of a block-style list; any other way to write the key is an error, not an empty list."""
+    block = uncommented(block)
+    declared = re.findall(rf'^    ["\']?{key}["\']?\s*:(.*)$', block, re.M)
+    if not declared:
+        return []
+    if [x.strip() for x in declared] != ['']:
+        raise AssertionError(f'{key} must be one block-style list')
+    lines = [x for x in sub_block(block, key).splitlines() if x.strip()]
+    if not lines or not all(re.fullmatch(r'      - [^\s"\'\[{&*]\S*', x) for x in lines):
+        raise AssertionError(f'{key}: unexpected entry in {lines}')
+    return [x.strip()[2:] for x in lines]
 
 
 class LeastPrivilege(unittest.TestCase):
@@ -42,6 +60,32 @@ class LeastPrivilege(unittest.TestCase):
     def test_tmpfs_is_size_limited(self):
         for name, expected in LOCKED.items():
             self.assertEqual(items(self.services[name], 'tmpfs'), expected, name)
+
+    def test_no_other_way_to_regain_privileges(self):
+        for name in LOCKED:
+            block = uncommented(self.services[name])
+            keys = re.findall(r'^    ["\']?([A-Za-z_]+|<<)["\']?\s*:', block, re.M)
+            self.assertEqual(len(keys), len(set(keys)), f'{name}: duplicate key')
+            for key in ('privileged', 'devices', 'device_cgroup_rules', 'extends', 'cgroup_parent', 'ipc', '<<'):
+                self.assertNotIn(key, keys, name)
+            self.assertEqual(items(block, 'security_opt'), ['no-new-privileges:true'], name)
+            user = re.search(r'^    user:\s*(\S+)\s*$', block, re.M)
+            self.assertEqual(user.group(1) if user else None, USERS.get(name), f'{name}: user')
+            spaces = set(re.findall(r'^    ((?:network_mode|pid|userns_mode|uts|cgroup): \S+)', block, re.M))
+            self.assertEqual(spaces, NAMESPACES.get(name, set()), name)
+            self.assertEqual('docker.sock:' in block, name == 'socket-proxy', f'{name}: docker.sock')
+
+    def test_weakened_files_are_caught(self):
+        """Mutations from the review: each must fail at least one check."""
+        for name, extra in (('grafana', "    privileged: true\n"), ('grafana', "    user: '0'\n"),
+                            ('grafana', '    cap_add: [SYS_ADMIN]\n'), ('grafana', '    cap_add:\n      - SYS_ADMIN # why\n'),
+                            ('telegraf', '    cap_add:\n      - "SYS_ADMIN"\n'), ('mqtt2influx', '    pid: host\n'),
+                            ('grafana', '    devices:\n      - /dev/mem\n')):
+            broken = LeastPrivilege('test_capabilities')
+            broken.services = dict(self.services, **{name: extra + self.services[name]})
+            with self.assertRaises(AssertionError, msg=f'{name}: {extra!r} not caught'):
+                broken.test_capabilities()
+                broken.test_no_other_way_to_regain_privileges()
 
     def test_healthcheck_pulse_is_writable(self):
         for name in ('telegraf', 'telegraf-monitoring'):
