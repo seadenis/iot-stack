@@ -90,6 +90,10 @@ services:
     container_name: mqtt2influx
     security_opt:
       - no-new-privileges:true
+    read_only: true
+    cap_drop:
+      - ALL
+    # uid 0 without capabilities reads only its own secret files.
     # Python as PID 1 ignores SIGTERM.
     init: true
     mem_limit: 96m
@@ -188,6 +192,12 @@ services:
     container_name: grafana
     security_opt:
       - no-new-privileges:true
+    read_only: true
+    cap_drop:
+      - ALL
+    # /tmp is needed for plugin sockets.
+    tmpfs:
+      - /tmp:size=32m,mode=1777
     entrypoint: ["/bin/sh", "/usr/local/bin/grafana-entrypoint-with-secrets.sh"]
     depends_on:
       influxdb: { condition: service_started }
@@ -306,6 +316,11 @@ services:
     container_name: telegraf
     security_opt:
       - no-new-privileges:true
+    read_only: true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=8m,mode=1777
     mem_limit: 256m
     memswap_limit: 320m
     cpus: "0.50"

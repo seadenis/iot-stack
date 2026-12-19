@@ -5,6 +5,11 @@ services:
     container_name: telegraf-monitoring
     security_opt:
       - no-new-privileges:true
+    read_only: true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=8m,mode=1777
     mem_limit: 224m
     memswap_limit: 288m
     cpus: "0.35"
