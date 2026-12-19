@@ -18,6 +18,7 @@ LOCKED = {
     'nginx': ['/run:size=1m,mode=755'],
     'mosquitto': ['/tmp:size=4m,mode=1777'],  # the deploy role keeps short-lived client configs here
     'kapacitor': ['/tmp:size=8m,mode=1777', '/replay:size=8m,mode=700'],
+    'influxdb': ['/tmp:size=16m,mode=1777'],
 }
 # the only capabilities any locked service gets back
 CAPS = {
@@ -26,11 +27,10 @@ CAPS = {
     'nginx': {'CHOWN', 'DAC_OVERRIDE', 'SETUID', 'SETGID'},
     'kapacitor': {'DAC_OVERRIDE'},  # root process, data volume owned by uid 999
 }
-# not yet: T11c-influx
-PENDING = {'influxdb'}
 # explicit `user:` of locked services; the others run as their image user, None = key absent
 USERS = {'socket-proxy': '"0:2375"', 'telegraf': 'telegraf', 'telegraf-monitoring': 'telegraf',
-         'mosquitto': '"1883:1883"'}
+         'mosquitto': '"1883:1883"',
+         'influxdb': '"0:0"'}  # owns every data file, so it needs no capability
 # host namespaces only telegraf needs (host metrics); docker.sock only behind the proxy
 NAMESPACES = {'telegraf': {'network_mode: host', 'pid: host', 'userns_mode: host'}, 'socket-proxy': {'network_mode: none'}}
 
@@ -57,8 +57,8 @@ class LeastPrivilege(unittest.TestCase):
     def setUp(self):
         self.services = services()
 
-    def test_every_service_is_locked_or_explicitly_pending(self):
-        self.assertEqual(set(self.services), set(LOCKED) | PENDING)
+    def test_every_service_is_locked(self):
+        self.assertEqual(set(self.services), set(LOCKED))
 
     def test_read_only_root(self):
         for name in LOCKED:
@@ -104,6 +104,10 @@ class LeastPrivilege(unittest.TestCase):
         """The whole list: an extra host path is a way out even when it is mounted read-only."""
         certs = '/etc/letsencrypt/live/dansu1.ru'
         for name, expected in (
+                # no secrets: nothing inside the container reads them
+                ('influxdb', {'influxdb-data:/var/lib/influxdb', './influxdb/backup:/backup',
+                              './influxdb/init-scripts:/docker-entrypoint-initdb.d:ro',
+                              './influxdb/etc:/etc/influxdb:ro'}),
                 ('nginx', {'./nginx/conf.d:/etc/nginx/conf.d:ro', '/etc/letsencrypt:/etc/letsencrypt:ro',
                            '/var/log/dansu-nginx/access.log:/var/log/nginx/access.log', 'nginx-cache:/var/cache/nginx'}),
                 ('mosquitto', {'./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro',
