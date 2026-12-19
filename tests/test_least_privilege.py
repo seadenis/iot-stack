@@ -100,14 +100,24 @@ class LeastPrivilege(unittest.TestCase):
                 broken.test_capabilities()
                 broken.test_no_other_way_to_regain_privileges()
 
-    def test_writable_mounts(self):
-        """Everything else these services mount is read-only."""
+    def test_exact_mounts(self):
+        """The whole list: an extra host path is a way out even when it is mounted read-only."""
+        certs = '/etc/letsencrypt/live/dansu1.ru'
         for name, expected in (
-                ('nginx', {'/var/cache/nginx', '/var/log/nginx/access.log'}),
-                ('mosquitto', {'/mosquitto/data', '/mosquitto/log', '/mosquitto/config/passwd'}),
-                ('kapacitor', {'/var/lib/kapacitor'})):
-            mounts = [x.split(':') for x in items(self.services[name], 'volumes')]
-            self.assertEqual({x[1] for x in mounts if x[2:] != ['ro']}, expected, name)
+                ('nginx', {'./nginx/conf.d:/etc/nginx/conf.d:ro', '/etc/letsencrypt:/etc/letsencrypt:ro',
+                           '/var/log/dansu-nginx/access.log:/var/log/nginx/access.log', 'nginx-cache:/var/cache/nginx'}),
+                ('mosquitto', {'./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro',
+                               './mosquitto/config/passwd:/mosquitto/config/passwd',
+                               './mosquitto/client-ca.crt:/mosquitto/config/client-ca.crt:ro',
+                               'mosquitto-data:/mosquitto/data', 'mosquitto-log:/mosquitto/log',
+                               f'{certs}/fullchain.pem:/mosquitto/certs/fullchain.pem:ro',
+                               f'{certs}/privkey.pem:/mosquitto/certs/privkey.pem:ro'}),
+                ('kapacitor', {'kapacitor-data:/var/lib/kapacitor', './kapacitor.conf:/etc/kapacitor/kapacitor.conf:ro',
+                               './kapacitor/tasks:/etc/kapacitor/load/tasks:ro',
+                               './kapacitor-entrypoint-with-secrets.sh:/usr/local/bin/kapacitor-entrypoint-with-secrets.sh:ro'})):
+            mounts = items(self.services[name], 'volumes')
+            self.assertEqual(len(mounts), len(set(mounts)), name)
+            self.assertEqual(set(mounts), expected, name)
 
     def test_nginx_cache_is_a_declared_named_volume(self):
         self.assertIn('nginx-cache:/var/cache/nginx', items(self.services['nginx'], 'volumes'))
