@@ -1,7 +1,7 @@
 services:
   mosquitto:
     image: eclipse-mosquitto:2.0.22
-    restart: unless-stopped
+    restart: always
     container_name: mosquitto
     security_opt:
       - no-new-privileges:true
