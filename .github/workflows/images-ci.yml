@@ -1,0 +1,27 @@
+name: images CI
+
+# Dependabot changes image versions: check that the new images still accept our configs.
+on:
+  pull_request:
+    paths:
+      - "docker-compose*.yml"
+      - "nginx/**"
+      - "telegraf/**"
+      - "scripts/check_image_configs.sh"
+      - ".github/workflows/images-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  configs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check nginx and Telegraf configs with the pinned images
+        run: bash scripts/check_image_configs.sh

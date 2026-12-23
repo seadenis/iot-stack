@@ -29,6 +29,12 @@ class Dependabot(unittest.TestCase):
         self.assertRegex(section('docker-compose'),
                          r'dependency-name: "\*"\n\s+update-types: \["version-update:semver-major"\]')
 
+    def test_nginx_stays_on_the_stable_branch(self):
+        self.assertRegex(section('docker-compose'),
+                         r'dependency-name: nginx\n\s+update-types: \["version-update:semver-minor"\]')
+        minor = re.search(r'image: nginx:1\.(\d+)\.', (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')).group(1)
+        self.assertEqual(int(minor) % 2, 0)
+
     def test_versions_shared_with_infrastructure_are_left_to_people(self):
         for name in ('paho-mqtt', 'influxdb'):
             self.assertRegex(section('pip'), rf'(?m)^      - dependency-name: {name}$')

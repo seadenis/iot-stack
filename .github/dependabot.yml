@@ -12,6 +12,9 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Odd minor versions of nginx are the development branch; a new stable branch (1.32) is taken by hand.
+      - dependency-name: nginx
+        update-types: ["version-update:semver-minor"]
 
   - package-ecosystem: docker
     directories:
