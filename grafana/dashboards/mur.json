@@ -231,7 +231,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -407,7 +407,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -589,7 +589,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -727,7 +727,7 @@
                 "textMode": "auto"
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -877,7 +877,7 @@
                 "textMode": "auto"
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -1024,7 +1024,7 @@
                 "textMode": "auto"
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -1130,7 +1130,7 @@
                 "wideLayout": true
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -1247,7 +1247,7 @@
                 "wideLayout": true
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -1399,7 +1399,7 @@
                 "textMode": "auto"
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -1551,7 +1551,7 @@
                 "textMode": "auto"
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -1808,7 +1808,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -2535,7 +2535,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -2702,7 +2702,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -2843,7 +2843,7 @@
                 "textMode": "auto"
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -3053,7 +3053,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -3242,7 +3242,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -3318,7 +3318,7 @@
           "description": "",
           "id": 26,
           "links": [],
-          "title": "Ветер",
+          "title": " Ветер",
           "transparent": true,
           "vizConfig": {
             "group": "gauge",
@@ -3372,7 +3372,7 @@
                 "textMode": "auto"
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -3662,7 +3662,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -3986,7 +3986,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -4791,7 +4791,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -4976,7 +4976,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -5266,7 +5266,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -5372,7 +5372,7 @@
                 "wideLayout": true
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -5629,7 +5629,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -6434,7 +6434,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -6600,7 +6600,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -6853,7 +6853,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -7138,7 +7138,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       },
@@ -7320,7 +7320,7 @@
                 }
               }
             },
-            "version": "13.0.9"
+            "version": "13.4.0"
           }
         }
       }
@@ -7709,20 +7709,7 @@
         ]
       }
     },
-    "links": [
-      {
-        "asDropdown": false,
-        "icon": "external link",
-        "includeVars": false,
-        "keepTime": false,
-        "tags": [],
-        "targetBlank": true,
-        "title": "Source (GitHub)",
-        "tooltip": "View source file in repository",
-        "type": "link",
-        "url": "https://github.com/seadenis/iot-stack/blob/main/grafana/dashboards/mur.json"
-      }
-    ],
+    "links": [],
     "liveNow": false,
     "preload": false,
     "tags": [],
