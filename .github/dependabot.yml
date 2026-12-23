@@ -1,0 +1,44 @@
+# Dependabot only opens pull requests; nothing is merged or deployed automatically.
+# New major versions are not proposed: InfluxDB 2 and 3 cannot read our data, the rest needs a planned migration.
+version: 2
+updates:
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      images:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker
+    directories:
+      - /python-ingest
+      - /stack-probe
+    schedule:
+      interval: monthly
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: pip
+    directory: /python-ingest
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ["*"]
+    ignore:
+      # Also pinned in dansu-infrastructure (iot_stack_mqtt2influx_*_version): update both repositories by hand.
+      - dependency-name: paho-mqtt
+      - dependency-name: influxdb
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
