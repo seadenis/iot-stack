@@ -31,6 +31,24 @@ echo "== $nginx"
 docker run --rm --add-host grafana:127.0.0.1 -v "$tmp/conf.d:/etc/nginx/conf.d:ro" -v "$tmp:/etc/letsencrypt:ro" \
   "$nginx" nginx -t
 
+echo "== rate limits: the first visit loads about 96 static files at once"
+name="nginx-limits-$$"
+trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+docker run -d --name "$name" --add-host grafana:127.0.0.1 -p 127.0.0.1:18443:443 -v "$tmp/conf.d:/etc/nginx/conf.d:ro" \
+  -v "$tmp:/etc/letsencrypt:ro" "$nginx" >/dev/null
+count_429() { # path prefix; there is no Grafana behind it, so an accepted request gets 502
+  curl -sSk --http2 --parallel --parallel-immediate --parallel-max 48 --resolve dansu1.ru:18443:127.0.0.1 \
+    -o /dev/null -w '%{http_code}\n' "https://dansu1.ru:18443$1[1-96]" > "$tmp/codes" || true
+  sort "$tmp/codes" | uniq -c >&2
+  [[ $(wc -l < "$tmp/codes") == 96 ]] || { echo "expected 96 answers" >&2; return; }
+  grep -c '^429$' "$tmp/codes" || true
+}
+for _ in $(seq 20); do curl -sk -o /dev/null --resolve dansu1.ru:18443:127.0.0.1 https://dansu1.ru:18443/public/ready && break; sleep 0.5; done
+static=$(count_429 /public/build/)
+other=$(count_429 /api/x)
+[[ $static == 0 ]] || { echo "static files are limited on the first visit: ${static:-no result}" >&2; exit 1; }
+[[ ${other:-0} -gt 0 ]] || { echo "the limit for everything else does not work" >&2; exit 1; }
+
 echo "== $telegraf (telegraf.conf)"
 docker run --rm --network none -v "$PWD/telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro" -v "$tmp/secrets:/run/secrets:ro" \
   --entrypoint telegraf "$telegraf" config check --config /etc/telegraf/telegraf.conf
