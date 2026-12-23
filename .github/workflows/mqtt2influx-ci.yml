@@ -79,6 +79,19 @@ jobs:
           print("Dependency versions: OK")
           '
 
+      - name: Verify that every installed package is pinned
+        run: |
+          docker run --rm --network none --entrypoint pip iot-stack-mqtt2influx:ci freeze | sort -f |
+            diff <(sort -f python-ingest/requirements.txt) -
+
+      - name: Write to the InfluxDB version from the compose file
+        run: |
+          influx=$(awk '$1 == "image:" && $2 ~ /^influxdb:/ {print $2}' docker-compose.yml)
+          docker network create --internal ingest
+          docker run -d --name influx --network ingest "$influx"
+          docker run --rm -i --network ingest --entrypoint python iot-stack-mqtt2influx:ci - \
+            < tests/influx_write_check.py
+
       - name: Validate Docker Compose configuration
         env:
           DOCKER_SOCK_GID: "999"
