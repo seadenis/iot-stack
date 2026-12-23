@@ -31,6 +31,21 @@ echo "== $nginx"
 docker run --rm --add-host grafana:127.0.0.1 -v "$tmp/conf.d:/etc/nginx/conf.d:ro" -v "$tmp:/etc/letsencrypt:ro" \
   "$nginx" nginx -t
 
+echo "== rate limits: the first visit loads about 96 static files at once"
+name="nginx-limits-$$"
+trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+docker run -d --name "$name" --add-host grafana:127.0.0.1 -p 127.0.0.1:18443:443 -v "$tmp/conf.d:/etc/nginx/conf.d:ro" \
+  -v "$tmp:/etc/letsencrypt:ro" "$nginx" >/dev/null
+count_429() { # path prefix; there is no Grafana behind it, so an accepted request gets 502
+  seq 96 | xargs -P 48 -I{} curl -sk -o /dev/null -w '%{http_code}\n' --retry 5 --retry-connrefused --retry-max-time 5 \
+    --resolve dansu1.ru:18443:127.0.0.1 "https://dansu1.ru:18443$1{}" > "$tmp/codes"
+  sort "$tmp/codes" | uniq -c >&2
+  grep -c '^429$' "$tmp/codes" || true
+}
+sleep 2
+[[ $(count_429 /public/build/) == 0 ]] || { echo "static files are limited on the first visit" >&2; exit 1; }
+[[ $(count_429 /api/x) -gt 0 ]] || { echo "the limit for everything else does not work" >&2; exit 1; }
+
 echo "== $telegraf (telegraf.conf)"
 docker run --rm --network none -v "$PWD/telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro" -v "$tmp/secrets:/run/secrets:ro" \
   --entrypoint telegraf "$telegraf" config check --config /etc/telegraf/telegraf.conf

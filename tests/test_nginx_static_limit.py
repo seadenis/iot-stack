@@ -4,10 +4,11 @@ import re
 import unittest
 
 CONF = (Path(__file__).resolve().parents[1] / 'nginx/conf.d/grafana.conf').read_text(encoding='utf-8')
+SITE = CONF[CONF.rindex('listen 443 ssl;'):]
 
 
 def location(name):
-    found = re.findall(r'^    location ' + re.escape(name) + r' \{\n(.*?)^    \}', CONF, re.M | re.S)
+    found = re.findall(r'^    location ' + re.escape(name) + r' \{\n(.*?)^    \}', SITE, re.M | re.S)
     assert len(found) == 1, (name, len(found))
     return found[0]
 
@@ -26,9 +27,8 @@ class StaticLimit(unittest.TestCase):
         self.assertEqual(proxy, [x.split() for x in location('^~ /public/').splitlines() if 'proxy_' in x])
 
     def test_other_limits_did_not_change(self):
-        server = CONF[CONF.rindex('listen 443 ssl;'):]
-        self.assertIn('    limit_req zone=dansu_edge_per_ip burst=60 nodelay;\n', server)
-        self.assertIn('    limit_conn dansu_edge_connections 20;\n', server)
+        self.assertIn('    limit_req zone=dansu_edge_per_ip burst=60 nodelay;\n', SITE)
+        self.assertIn('    limit_conn dansu_edge_connections 20;\n', SITE)
         self.assertRegex(CONF, r'zone=dansu_edge_per_ip:10m\s+rate=2r/s;')
         self.assertIn('limit_req zone=dansu_public_per_ip burst=48 nodelay;', CONF)
         self.assertNotIn('limit_req', location('/'))
