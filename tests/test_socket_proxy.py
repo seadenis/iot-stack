@@ -8,7 +8,7 @@ COMPOSE = ROOT / 'docker-compose.yml'
 TELEGRAF_CONF = ROOT / 'telegraf' / 'telegraf.conf'
 PROXY_SOCKET_DIR = '/var/run/socket-proxy'
 PROXY_GID = '2375'
-PROXY_IMAGE =re.compile(r'^wollomatic/socket-proxy:1\.14\.0@sha256:[0-9a-f]{64}$')
+PROXY_IMAGE = re.compile(r'^wollomatic/socket-proxy:1\.\d+\.\d+@sha256:[0-9a-f]{64}$')
 
 
 def service_block(name):
