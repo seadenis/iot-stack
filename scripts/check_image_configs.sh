@@ -22,8 +22,13 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 
 printf 'dummy' > "$tmp/secrets/mqtt_telegraf_pub_password"
 chmod -R a+rX "$tmp"
 
+# dansu-infrastructure adds this file at deploy (list of trusted addresses).
+cp -r nginx/conf.d "$tmp/conf.d"
+printf 'geo $dansu_rate_limit_bypass { default 0; }\n' > "$tmp/conf.d/00-rate-limit-trust.conf"
+chmod -R a+rX "$tmp"
+
 echo "== $nginx"
-docker run --rm --add-host grafana:127.0.0.1 -v "$PWD/nginx/conf.d:/etc/nginx/conf.d:ro" -v "$tmp:/etc/letsencrypt:ro" \
+docker run --rm --add-host grafana:127.0.0.1 -v "$tmp/conf.d:/etc/nginx/conf.d:ro" -v "$tmp:/etc/letsencrypt:ro" \
   "$nginx" nginx -t
 
 echo "== $telegraf (telegraf.conf)"
