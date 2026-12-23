@@ -19,8 +19,16 @@ class StaticLimit(unittest.TestCase):
         zone, burst = re.search(r'limit_req zone=(\w+) burst=(\d+) nodelay;', block).groups()
         self.assertEqual(zone, 'dansu_static_per_ip')
         self.assertGreaterEqual(int(burst), 200)
-        self.assertGreaterEqual(int(re.search(r'limit_conn dansu_edge_connections (\d+);', block).group(1)), 64)
         self.assertRegex(CONF, r'limit_req_zone \$dansu_edge_client_key\s+zone=dansu_static_per_ip:10m\s+rate=30r/s;')
+
+    def test_connections_are_counted_separately(self):
+        # In HTTP/2 every request counts as a connection: with one counter the files use up the limit of the panels.
+        for name, zone, least in (('^~ /public/', 'dansu_static_connections', 100),
+                                  ('~ ^/api/public/dashboards/[^/]+/panels/[0-9]+/query$', 'dansu_query_connections', 40)):
+            found = re.findall(r'limit_conn (\w+) (\d+);', location(name))
+            self.assertEqual([x[0] for x in found], [zone])
+            self.assertTrue(least <= int(found[0][1]) <= 128, found)
+            self.assertRegex(CONF, r'limit_conn_zone \$dansu_edge_client_key\s+zone=%s:10m;' % zone)
 
     def test_static_files_are_proxied_like_the_rest(self):
         proxy = [x.split() for x in location('/').splitlines() if 'proxy_' in x]

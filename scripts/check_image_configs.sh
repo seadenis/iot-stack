@@ -31,23 +31,54 @@ echo "== $nginx"
 docker run --rm --add-host grafana:127.0.0.1 -v "$tmp/conf.d:/etc/nginx/conf.d:ro" -v "$tmp:/etc/letsencrypt:ro" \
   "$nginx" nginx -t
 
-echo "== rate limits: the first visit loads about 96 static files at once"
+echo "== rate limits: the first visit loads about 96 static files and 30 panels at once"
 name="nginx-limits-$$"
-trap 'docker rm -f "$name" >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
-docker run -d --name "$name" --add-host grafana:127.0.0.1 -p 127.0.0.1:18443:443 -v "$tmp/conf.d:/etc/nginx/conf.d:ro" \
+backend=
+trap 'docker rm -f "$name" >/dev/null 2>&1 || true; [[ -z $backend ]] || kill "$backend" || true; rm -rf "$tmp"' EXIT
+# A slow stand-in for Grafana: with instant answers the requests never overlap and limit_conn is not tested.
+python3 - <<'PY' &
+import http.server
+import time
+
+
+class Slow(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        time.sleep(1)
+        self.send_response(200)
+        self.send_header('Content-Length', '0')
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 256
+
+
+Server(('0.0.0.0', 3000), Slow).serve_forever()
+PY
+backend=$!
+docker run -d --name "$name" --add-host grafana:host-gateway -p 127.0.0.1:18443:443 -v "$tmp/conf.d:/etc/nginx/conf.d:ro" \
   -v "$tmp:/etc/letsencrypt:ro" "$nginx" >/dev/null
-count_429() { # path prefix; there is no Grafana behind it, so an accepted request gets 502
-  curl -sSk --http2 --parallel --parallel-immediate --parallel-max 48 --resolve dansu1.ru:18443:127.0.0.1 \
-    -o /dev/null -w '%{http_code}\n' "https://dansu1.ru:18443$1[1-96]" > "$tmp/codes" || true
-  sort "$tmp/codes" | uniq -c >&2
-  [[ $(wc -l < "$tmp/codes") == 96 ]] || { echo "expected 96 answers" >&2; return; }
-  grep -c '^429$' "$tmp/codes" || true
+site=https://dansu1.ru:18443
+fetch() { # URL patterns, all requested at once; prints "code path"
+  local args=() url
+  for url in "$@"; do args+=(-o /dev/null "$site$url"); done
+  curl -sSk --http2 --parallel --parallel-immediate --parallel-max 200 --resolve dansu1.ru:18443:127.0.0.1 \
+    -w '%{http_code} %{url_effective}\n' "${args[@]}" || true
 }
-for _ in $(seq 20); do curl -sk -o /dev/null --resolve dansu1.ru:18443:127.0.0.1 https://dansu1.ru:18443/public/ready && break; sleep 0.5; done
-static=$(count_429 /public/build/)
-other=$(count_429 /api/x)
-[[ $static == 0 ]] || { echo "static files are limited on the first visit: ${static:-no result}" >&2; exit 1; }
-[[ ${other:-0} -gt 0 ]] || { echo "the limit for everything else does not work" >&2; exit 1; }
+for _ in $(seq 20); do [[ $(fetch /public/ready) == 200* ]] && break; sleep 0.5; done
+query=/api/public/dashboards/x/panels
+fetch '/public/build/[1-96]' "$query/[1-30]/query" > "$tmp/visit"
+awk '{print $1, ($2 ~ /\/public\/build\//) ? "static" : "panel"}' "$tmp/visit" | sort | uniq -c
+[[ $(grep -c '^200 ' "$tmp/visit") == 126 ]] || { echo "the first visit does not get everything it asks for" >&2; exit 1; }
+sleep 1
+for url in '/api/x[1-40]' "$query/[1-100]/query"; do
+  fetch "$url" > "$tmp/flood"
+  echo "$url: $(grep -c '^429 ' "$tmp/flood" || true) refused"
+  grep -q '^429 ' "$tmp/flood" || { echo "the limit does not work: $url" >&2; exit 1; }
+done
 
 echo "== $telegraf (telegraf.conf)"
 docker run --rm --network none -v "$PWD/telegraf/telegraf.conf:/etc/telegraf/telegraf.conf:ro" -v "$tmp/secrets:/run/secrets:ro" \
