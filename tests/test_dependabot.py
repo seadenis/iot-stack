@@ -17,9 +17,13 @@ def section(ecosystem):
 
 class Dependabot(unittest.TestCase):
     def test_every_kind_of_version_is_watched(self):
-        for name in ('docker-compose', 'docker', 'pip', 'github-actions'):
+        for name in ('docker', 'pip', 'github-actions'):
             with self.subTest(name):
                 self.assertIn('interval: monthly', section(name))
+
+    def test_service_images_are_checked_weekly(self):
+        # Grafana 13.4.1 (critical fix) was out for five days before anybody noticed it.
+        self.assertIn('interval: weekly', section('docker-compose'))
 
     def test_every_dockerfile_is_watched(self):
         for path in ROOT.glob('*/Dockerfile'):
