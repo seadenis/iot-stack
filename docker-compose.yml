@@ -45,7 +45,7 @@ services:
     # 1.13.2 pinned by digest (T04b). The image defaults to uid 1500, but every data file belongs to root:
     # root without capabilities works as a plain owner. It cannot start on an empty volume (the image
     # makes its root uid 1500); restores fill the volume in their own container first.
-    image: influxdb:1.13.2@sha256:1af977b298d63558897aeab3533e4f4e4d31dc9755da0b9b625fb3a4e56da332
+    image: influxdb:1.13.2@sha256:7b414818d71c9dc71eef4338a86d1778535d55647489c35e3994fa4aa164c6a1
     user: "0:0"
     restart: unless-stopped
     container_name: influxdb
